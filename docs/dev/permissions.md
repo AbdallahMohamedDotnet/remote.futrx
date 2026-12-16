@@ -315,3 +315,7 @@ audited. See
 - Project existence is not validated when assigning at `project:<id>`.
 - Permission hints in the frontend refresh on focus, mutations and a 30-second
   interval. They are not an enforcement boundary.
+
+## Daytona permissions
+
+The Daytona module registers seven permissions; see [daytona.md](daytona.md).

@@ -31,6 +31,7 @@ This documentation maps the complete `remote.futrx` application: how to use ever
 | [08-api-and-realtime.md](../03-platform/08-api-and-realtime.md) | HTTP endpoints, WebSockets, events, and access gates |
 | [09-deployment-and-operations.md](../04-operations/09-deployment-and-operations.md) | Install, proxying, base images, updates, recovery, and security hardening |
 | [Agent integration developer guide](../dev/agents/README.md) | Module factory contract, concrete adapter boundary, parsing, capabilities, authentication, provisioning, and adding a provider |
+| [Daytona developer guide](../dev/daytona.md) | Daytona sandboxes: permissions, limits, key protection, ownership, create recovery, reconcile, failures, and running against the fake |
 
 ## Cross-cutting references
 

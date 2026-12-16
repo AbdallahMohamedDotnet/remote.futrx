@@ -251,6 +251,7 @@ func main() {
 		log.Printf("services: reconcile warning: %v", err)
 	}
 	go serviceSet.SetupRepair.Run(ctx)
+	go serviceSet.Daytona.Run(ctx)
 
 	////////////////////////////////////////
 	// HTTP transport

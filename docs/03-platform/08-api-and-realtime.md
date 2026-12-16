@@ -35,6 +35,14 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | GET, PUT | `/api/admin/auth/google` | Read or replace Google OAuth configuration; admin only |
 | GET, PUT, DELETE | `/api/admin/email` | Read, replace, or clear the SMTP sender configuration; admin only |
 | POST | `/api/admin/email/test` | Send a test email from the configured sender; admin only |
+| GET | `/api/daytona/status` | Whether Daytona is connected, enabled, and reachable, and what the caller may do |
+| GET, PUT, DELETE | `/api/daytona/connection` | Read (without the key), replace, or remove the Daytona connection; needs `daytona.connection.manage` |
+| POST | `/api/daytona/connection/test` | Check the stored connection; the result reports failures |
+| GET, PUT | `/api/daytona/limits` | Read or replace the limits on sandboxes |
+| GET | `/api/daytona/images`, `/api/daytona/usage` | Images the caller may use; spending and sandbox counts |
+| GET, POST | `/api/daytona/sandboxes` | List (`scope=mine` or `all`, paged) or create a sandbox; `Idempotency-Key` makes a create safe to retry |
+| GET, DELETE | `/api/daytona/sandboxes/{id}` | Read or delete a sandbox |
+| POST | `/api/daytona/sandboxes/{id}/start`, `stop`, `pause`, `resume` | Change a sandbox's state |
 
 ## Users and settings
 

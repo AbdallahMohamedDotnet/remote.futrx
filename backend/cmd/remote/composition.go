@@ -12,6 +12,7 @@ import (
 	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
+	daytonaservice "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	emailservice "github.com/futrx-com/remote.futrx.com/internal/modules/email/service"
 	harnessaccountaccess "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/accountaccess"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
@@ -158,6 +159,7 @@ type serverServices struct {
 	Presence            *pushservice.Presence
 	Usage               *usageservice.Service
 	Email               *emailservice.Service
+	Daytona             *daytonaservice.Service
 	// Mailer is the entry point every other service uses to send email. It
 	// hides credentials, MIME and HTML email markup behind a builder; see
 	// service/email.Mail.
@@ -462,6 +464,10 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	// Mailer facade. smtp.Client satisfies emailoutbound.Sender directly, so
 	// composition needs no adapter between the two.
 	emailService := newEmailService(deps.DataDir)
+	daytonaService, err := newDaytonaService(deps.DataDir, userService, projectService, permissionService, auditLog)
+	if err != nil {
+		return serverServices{}, fmt.Errorf("init daytona: %w", err)
+	}
 	mailer := emailservice.NewMailer(emailService, emailservice.NewUserDirectory(userService))
 
 	return serverServices{
@@ -487,6 +493,7 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		Presence:            presenceService,
 		Usage:               usageService,
 		Email:               emailService,
+		Daytona:             daytonaService,
 		Mailer:              mailer,
 		HarnessQuota:        harnessQuotaService,
 		Audit:               auditLog,

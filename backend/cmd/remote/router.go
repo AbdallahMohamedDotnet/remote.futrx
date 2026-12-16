@@ -17,6 +17,7 @@ type routes struct {
 	UserSettings      routeRegistrar
 	Push              routeRegistrar
 	EmailSettings     routeRegistrar
+	Daytona           routeRegistrar
 	Server            routeRegistrar
 	AgentApplications routeRegistrar
 	WorkspaceFiles    routeRegistrar
@@ -68,6 +69,7 @@ func newRouter(handlers routes) http.Handler {
 	register(handlers.UserSettings)
 	register(handlers.Push)
 	register(handlers.EmailSettings)
+	register(handlers.Daytona)
 	register(handlers.Server)
 	register(handlers.AgentApplications)
 	register(handlers.Usage)

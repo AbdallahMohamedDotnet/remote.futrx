@@ -64,6 +64,23 @@ const (
 	ActionWorkspaceApplicationOpen       = "workspace.application.open"
 	ActionApplicationOpen                = "application.open"
 	ActionApplicationBackendDenied       = "application.backend.denied"
+
+	ActionDaytonaConnectionView   = "daytona.connection.view"
+	ActionDaytonaConnectionUpdate = "daytona.connection.update"
+	ActionDaytonaConnectionDelete = "daytona.connection.delete"
+	ActionDaytonaConnectionTest   = "daytona.connection.test"
+	ActionDaytonaLimitsView       = "daytona.limits.view"
+	ActionDaytonaLimitsUpdate     = "daytona.limits.update"
+	ActionDaytonaSandboxCreate    = "daytona.sandbox.create"
+	ActionDaytonaSandboxStart     = "daytona.sandbox.start"
+	ActionDaytonaSandboxStop      = "daytona.sandbox.stop"
+	ActionDaytonaSandboxPause     = "daytona.sandbox.pause"
+	ActionDaytonaSandboxResume    = "daytona.sandbox.resume"
+	ActionDaytonaSandboxDelete    = "daytona.sandbox.delete"
+	ActionDaytonaSandboxView      = "daytona.sandbox.view"
+	ActionDaytonaSandboxesList    = "daytona.sandboxes.list"
+	ActionDaytonaImagesList       = "daytona.images.list"
+	ActionDaytonaUsageView        = "daytona.usage.view"
 )
 
 // Target types recorded alongside an action.
@@ -78,4 +95,7 @@ const (
 	TargetSession     = "session"
 	TargetServer      = "server"
 	TargetApplication = "application"
+
+	TargetDaytonaConnection = "daytona-connection"
+	TargetDaytonaSandbox    = "daytona-sandbox"
 )

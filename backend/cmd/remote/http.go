@@ -83,6 +83,7 @@ func newHTTPHandler(deps httpDependencies) (http.Handler, error) {
 		Audit:             coreaudit.NewHandler(deps.Services.Audit, coreaudit.HandlerConfig{AuthenticationDisabled: deps.Services.Auth == nil}),
 		Push:              newPushRoutes(deps),
 		EmailSettings:     newEmailRoutes(deps),
+		Daytona:           newDaytonaRoutes(deps),
 		Server:            newServerRoutes(deps),
 		AgentApplications: agentApplicationsHandler,
 		Permissions:       accesshandler.New(deps.Services.Permissions),
