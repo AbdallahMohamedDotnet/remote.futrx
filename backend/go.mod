@@ -1,6 +1,6 @@
 module github.com/futrx-com/remote.futrx.com
 
-go 1.25.13
+go 1.26.10
 
 require (
 	futrx.local/catalog v0.0.0

@@ -20,7 +20,7 @@ type Sources struct {
 
 // manifestRelease is one Go release in the actions/go-versions manifest.
 type manifestRelease struct {
-	// Version is the release, such as "1.25.13".
+	// Version is the release, such as "1.26.10".
 	Version string `json:"version"`
 	// Files are its per-platform archives.
 	Files []manifestFile `json:"files"`

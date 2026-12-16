@@ -1,6 +1,6 @@
 module futrx.local/catalog
 
-go 1.25.13
+go 1.26.10
 
 // applications/ is empty here, but futrx-com/remote-applications builds and tests
 // every application inside this module (tools/marketplace check). Do not run

@@ -18,7 +18,7 @@ import (
 )
 
 // pinned is the release the scenarios install.
-const pinned = "1.25.13"
+const pinned = "1.26.10"
 
 // oldRelease is an installed release the scenarios upgrade from.
 const oldRelease = "0.0.1"
@@ -171,7 +171,7 @@ func TestArchitectureMappings(t *testing.T) {
 
 func TestOfficialURLsPreferGoogle(t *testing.T) {
 	got := DefaultSources().OfficialURLs(pinned, "arm64")
-	want := []string{"https://dl.google.com/go/go1.25.13.linux-arm64.tar.gz", "https://go.dev/dl/go1.25.13.linux-arm64.tar.gz"}
+	want := []string{"https://dl.google.com/go/go1.26.10.linux-arm64.tar.gz", "https://go.dev/dl/go1.26.10.linux-arm64.tar.gz"}
 	if strings.Join(got, " ") != strings.Join(want, " ") {
 		t.Fatalf("urls = %v, want %v", got, want)
 	}

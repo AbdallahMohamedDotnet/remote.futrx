@@ -100,7 +100,7 @@ func (t Toolchain) Ensure(ctx context.Context, want string) error {
 	return nil
 }
 
-// Version returns the release the go binary runs, such as "1.25.13", or ""
+// Version returns the release the go binary runs, such as "1.26.10", or ""
 // when it is missing or does not run.
 func (t Toolchain) Version(ctx context.Context, binary string) string {
 	if !executable(binary) {

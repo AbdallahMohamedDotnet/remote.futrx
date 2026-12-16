@@ -48,14 +48,14 @@ func TestCheckoutVersions(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte("# pins\n\nNODE_MAJOR=24\nGO_VERSION=\"1.25.13\"\n"), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte("# pins\n\nNODE_MAJOR=24\nGO_VERSION=\"1.26.10\"\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	versions, err := CheckoutVersions(checkout)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := versions.Go(); err != nil || got != "1.25.13" {
+	if got, err := versions.Go(); err != nil || got != "1.26.10" {
 		t.Fatalf("Go() = %q, %v", got, err)
 	}
 	if got, ok := versions.Get("NODE_MAJOR"); !ok || got != "24" {

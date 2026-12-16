@@ -59,7 +59,7 @@ func (v Versions) Get(key string) (string, bool) {
 	return value, ok && value != ""
 }
 
-// Go returns the pinned Go release, such as "1.25.13".
+// Go returns the pinned Go release, such as "1.26.10".
 func (v Versions) Go() (string, error) {
 	version, ok := v.Get(goVersionKey)
 	if !ok {

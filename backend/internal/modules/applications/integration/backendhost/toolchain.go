@@ -17,7 +17,7 @@ import (
 // build already put in the module cache, instead of picking older ones that
 // would have to be downloaded.
 type modulePins struct {
-	// goVersion is the "go" directive, e.g. "1.25.13". Taken from the running
+	// goVersion is the "go" directive, e.g. "1.26.10". Taken from the running
 	// binary so a backend is compiled by the same toolchain as its host.
 	goVersion string
 	// requires maps module path to version, excluding the server's own module.
