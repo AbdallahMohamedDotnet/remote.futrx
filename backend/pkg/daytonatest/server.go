@@ -34,6 +34,9 @@ const (
 	DeleteSandboxes = "delete:sandboxes"
 	ReadImages      = "read:images"
 	ReadSpending    = "read:spending"
+	ReadSecrets     = "read:secrets"
+	WriteSecrets    = "write:secrets"
+	DeleteSecrets   = "delete:secrets"
 )
 
 // Options configure a Server. The zero value is a working server.
@@ -52,6 +55,10 @@ type Options struct {
 	Now func() time.Time
 	// Images are the images the project has. Default: one default image.
 	Images []Image
+	// SSHHost and SSHPort are the SSH gateway GET /config names. With no
+	// host the configuration names no gateway.
+	SSHHost string
+	SSHPort int
 }
 
 // Image is an image the fake serves.
@@ -82,6 +89,7 @@ type Server struct {
 	budget    *Budget
 	offset    time.Duration
 	sandboxes map[string]*sandbox
+	secrets   map[string]*secret
 	order     []string
 	idem      map[string]idempotent
 	faults    []*fault
@@ -111,7 +119,7 @@ func New(opts Options) *Server {
 		opts.Now = time.Now
 	}
 	if opts.Permissions == nil {
-		opts.Permissions = []string{ReadSandboxes, WriteSandboxes, DeleteSandboxes, ReadImages, ReadSpending}
+		opts.Permissions = []string{ReadSandboxes, WriteSandboxes, DeleteSandboxes, ReadImages, ReadSpending, ReadSecrets, WriteSecrets, DeleteSecrets}
 	}
 	if opts.Images == nil {
 		opts.Images = []Image{{ID: "img_fakedefault00000001", Name: "daytona-default", Status: "ready", Default: true}}
@@ -121,6 +129,7 @@ func New(opts Options) *Server {
 		key:       opts.Key,
 		images:    append([]Image(nil), opts.Images...),
 		sandboxes: map[string]*sandbox{},
+		secrets:   map[string]*secret{},
 		idem:      map[string]idempotent{},
 		perms:     map[string]bool{},
 	}
@@ -161,8 +170,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	recorder.flush(w)
 }
 
-// route dispatches an authenticated request.
+// route dispatches a request. Only the configuration is public: every other
+// request needs the key.
 func (s *Server) route(w http.ResponseWriter, r *http.Request) {
+	if strings.TrimSuffix(r.URL.Path, "/") == "/config" && r.Method == http.MethodGet {
+		s.config(w)
+		return
+	}
 	s.mu.Lock()
 	key := s.key
 	s.mu.Unlock()
@@ -181,6 +195,16 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		s.listImages(w, r)
 	case len(parts) == 2 && parts[0] == "images" && r.Method == http.MethodGet:
 		s.getImage(w, parts[1])
+	case len(parts) == 3 && parts[0] == "sandboxes" && parts[2] == "secrets" && r.Method == http.MethodGet:
+		s.getSandboxSecrets(w, parts[1])
+	case len(parts) == 3 && parts[0] == "sandboxes" && parts[2] == "secrets" && r.Method == http.MethodPut:
+		s.setSandboxSecrets(w, r, parts[1])
+	case len(parts) == 2 && parts[0] == "secrets" && r.Method == http.MethodPut:
+		s.setSecret(w, r, parts[1])
+	case len(parts) == 2 && parts[0] == "secrets" && r.Method == http.MethodGet:
+		s.getSecret(w, parts[1])
+	case len(parts) == 2 && parts[0] == "secrets" && r.Method == http.MethodDelete:
+		s.deleteSecret(w, parts[1])
 	case path == "/sandboxes" && r.Method == http.MethodPost:
 		s.createSandbox(w, r)
 	case path == "/sandboxes" && r.Method == http.MethodGet, path == "/sandboxes/search" && r.Method == http.MethodGet:

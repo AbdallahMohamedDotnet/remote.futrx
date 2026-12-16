@@ -33,7 +33,7 @@ func TestRouteMatrix(t *testing.T) {
 		}, []int{401, 403, 403, 403, 403, 403, 200}},
 		{"connection delete", func(e *env, u string, _ daytona.Sandbox) reply {
 			return e.call(u, "DELETE", daytona.ConnectionRoute, nil)
-		}, []int{401, 403, 403, 403, 403, 403, 204}},
+		}, []int{401, 403, 403, 403, 403, 403, 200}},
 		{"connection test", func(e *env, u string, _ daytona.Sandbox) reply {
 			return e.call(u, "POST", daytona.ConnectionTestRoute, nil)
 		}, []int{401, 403, 403, 403, 403, 403, 200}},

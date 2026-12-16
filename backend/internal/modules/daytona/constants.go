@@ -14,7 +14,12 @@ const (
 	SandboxesRoute      = "/api/daytona/sandboxes"
 	ImagesRoute         = "/api/daytona/images"
 	UsageRoute          = "/api/daytona/usage"
+	ModelKeysRoute      = "/api/daytona/model-keys"
+	HostKeyConfirmRoute = "/api/daytona/ssh-host-keys/confirm"
 )
+
+// ProviderWildcard names the path segment that carries a model provider.
+const ProviderWildcard = "provider"
 
 // SandboxIDWildcard names the path segment that carries a sandbox identifier.
 const SandboxIDWildcard = "id"
@@ -133,15 +138,57 @@ const MaxReconcilePages = 50
 // ReconcilePageSize is how many sandboxes one search page asks for.
 const ReconcilePageSize = 100
 
-// Project permissions the Daytona key needs. The spending permission is
-// optional: without it usage is unavailable and nothing else changes.
+// Project permissions the Daytona key needs. The spending permission and the
+// three for secrets are optional: without the first, usage is unavailable;
+// without the others, model keys cannot be saved or removed. Nothing else
+// changes.
 const (
 	PermissionReadSandboxes   = "read:sandboxes"
 	PermissionWriteSandboxes  = "write:sandboxes"
 	PermissionDeleteSandboxes = "delete:sandboxes"
 	PermissionReadImages      = "read:images"
 	PermissionReadSpending    = "read:spending"
+	PermissionReadSecrets     = "read:secrets"
+	PermissionWriteSecrets    = "write:secrets"
+	PermissionDeleteSecrets   = "delete:secrets"
 )
+
+// The model providers whose keys Remote can hand to Daytona, and the one host
+// each key may be sent to.
+const (
+	ProviderAnthropic = "anthropic"
+	ProviderOpenAI    = "openai"
+	HostAnthropic     = "api.anthropic.com"
+	HostOpenAI        = "api.openai.com"
+)
+
+// SecretNamePrefix starts the name of every Daytona secret Remote writes. The
+// installation's identifier and the provider follow, separated by underscores.
+const SecretNamePrefix = "futrx_"
+
+// SecretDescriptionPrefix starts the description of every Daytona secret Remote
+// writes. The installation's identifier follows, so a secret with that
+// description is known to be this installation's own.
+const SecretDescriptionPrefix = "Model API key managed by Remote installation "
+
+// The states of an SSH host key.
+const (
+	HostKeyPending   = "pending"
+	HostKeyChanged   = "changed"
+	HostKeyConfirmed = "confirmed"
+)
+
+// Limits of the SSH gateway reader: the largest port, how long reading a
+// host key or Daytona's configuration may take, and how soon after a read a
+// plain look at the connection may read again.
+const (
+	MaxPort            = 65535
+	HostKeyTimeout     = 5 * time.Second
+	HostKeyRefreshWait = time.Minute
+)
+
+// ConfigPath is Daytona's public configuration, which names the SSH gateway.
+const ConfigPath = "/config"
 
 // Bounds on a sandbox's name and on what limits may allow.
 const (

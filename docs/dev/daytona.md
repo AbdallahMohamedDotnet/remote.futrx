@@ -11,7 +11,7 @@ owns them. The code is in `backend/internal/modules/daytona`.
 
 | Permission | Scope | Allows |
 | --- | --- | --- |
-| `daytona.connection.manage` | platform | Connect the account, set limits, test the connection |
+| `daytona.connection.manage` | platform | Connect the account, set limits, test the connection, set model keys, confirm SSH host keys |
 | `daytona.sandboxes.view` | platform | See every sandbox in the Daytona project, read only |
 | `daytona.sandboxes.manage` | platform | Start, stop, pause, resume, and delete any sandbox Remote made |
 | `daytona.sandboxes.create` | platform | Create sandboxes and operate your own |
@@ -28,7 +28,9 @@ Limits are set by the administrator and enforced when a sandbox is reserved:
 enabled, sandboxes per user, sandboxes in total, CPU, memory, disk, idle
 minutes, allowed images, and the network policy. Defaults are 2 per user, 10 in
 total, 2 CPU, 4 GiB memory, 10 GiB disk, and 15 idle minutes. Daytona stays
-off until an administrator enables it. While it is disabled, users can still
+off until an administrator enables it. `sendProjectSecrets` is a limit too. It
+is false by default, and a state file from before it existed loads as false.
+While Daytona is disabled, users can still
 list, view, stop, pause, and delete, but not create, start, or resume. An empty
 list of allowed images allows any image. Only `daytona.sandboxes.create` and
 `daytona.chats.run` can be delegated. The limits are checked again inside the
@@ -44,6 +46,110 @@ ledger lock, so many requests at once cannot pass them.
 - Unsafe addresses are refused. Redirects are not followed.
 - `DAYTONA_V2_API_URL` set to another host makes Remote refuse every Daytona call.
 - The key must name a project. Errors, logs, and audit entries never hold it.
+  The same holds for model keys.
+
+## Model keys
+
+An administrator gives Remote one key for each model provider, `anthropic`
+(host `api.anthropic.com`) and `openai` (host `api.openai.com`), so agents can
+run in sandboxes. The key goes straight to Daytona as a project secret. Daytona
+sends its value only to that one host, and never returns it.
+
+- `PUT /api/daytona/model-keys/{provider}` with `{"apiKey": "..."}` answers
+  `{provider, keySet, keyHint?, updatedAt?}`. `DELETE` answers 204. A provider
+  Remote does not know answers 404. Both need `daytona.connection.manage` and
+  are audited as `daytona.model_key.update` and `daytona.model_key.delete`. The
+  provider is the audit target. The key and its hint are never audited.
+- The secret is named `futrx_<installation id>_<provider>`. Its description is
+  a fixed text that holds the installation id.
+- Remote never overwrites, detaches, or deletes a secret it did not create. Before
+  it sets or removes a key it reads the secret's description (never its value).
+  No secret of that name: it writes with create-only, or has nothing to delete.
+  The description is exactly Remote's: it replaces or deletes. Anything else: 409,
+  "a secret with Remote's name exists in this Daytona project but was not created
+  by Remote; rename or delete it in Daytona", and nothing changes in Daytona. A
+  create-only write that loses a race gives the same answer. A retry after a lost
+  answer works, because Remote finds its own description.
+- Replacing a key writes the same secret name, so Daytona overwrites the value.
+  Daytona's documentation says running sandboxes apply the new value without a
+  restart. This is Daytona's documented behaviour; it has not been tested live.
+- Remote never writes the key to disk, to the audit log, to a log, or to an
+  error. In memory it is a `daytona.Secret`, which prints as `[redacted]`.
+  `state.json` keeps only `{provider, secretName, daytonaProjectId, keyHint,
+  updatedAt}`. The hint follows the connection's rule: the last four
+  characters, for keys of 12 or more.
+- The Daytona API key needs `read:secrets` and `write:secrets` to set a key, and
+  `read:secrets` and `delete:secrets` to remove one. Remote checks this first and names the
+  missing permissions. The connection test lists all three as optional
+  permissions when they are missing.
+- A key is set under the same lock as connection changes, so a key is saved
+  whole or not at all. A set that failed or may not have happened keeps the old
+  record.
+- A delete asks Daytona first, also when Remote has no record, because an
+  earlier answer may have been lost. A secret Daytona does not have counts as
+  deleted. Only then does Remote forget the record. If Daytona fails, the record
+  stays and the error is returned, so the call can be repeated.
+- A set whose answer was lost, for a provider with no record, saves a record
+  with `unconfirmed: true` and no hint (reported as no key set), so disconnect
+  looks for the secret. A later successful set replaces it; an existing record is
+  left alone.
+- Saving a connection to another Daytona project leaves the model-key secrets
+  in the old project; disconnect first to have them deleted.
+- Daytona refuses to delete a secret that a sandbox still uses (409). Then
+  Remote detaches that one secret from every sandbox of its ledger in the current
+  Daytona project: it reads the sandbox's secrets, skips the sandbox if the
+  secret is not attached or the sandbox is gone, and replaces the list with the
+  other attachments, each under its own variable name, using the ETag it just
+  read. On a stale revision it reads again and tries once more. Other secrets are
+  never touched. Then it deletes once more. If Daytona still refuses, because a
+  sandbox Remote did not create uses the key, the answer is 409, "a sandbox in
+  Daytona still uses this key; delete that sandbox or detach the secret in
+  Daytona, then try again", and the record stays. A detach that fails for another
+  reason returns that error.
+- Records belong to the Daytona project. Another project does not see them, and
+  a delete there never touches or forgets them. A secret left behind counts as
+  set only when the same Daytona project is connected again.
+- Removing the connection (`DELETE /api/daytona/connection`) runs the same
+  removal, under the same lock and within one `MutationTimeout`, for each key
+  recorded for the current Daytona project. It always disconnects, and answers
+  200 `{"remainingSecrets": [...]}` with the names it could not confirm deleted
+  (`[]` when none). Those records stay, so connecting the same project again
+  finds them. Those secrets must be deleted in Daytona. Only a failure to remove
+  the connection itself is an error. The audit log gets one
+  `daytona.connection.delete` entry.
+- Both providers are always listed in `modelKeys` of the connection, anthropic
+  first.
+
+## SSH host keys
+
+Remote reaches a sandbox over SSH through a gateway that Daytona names in its
+public `GET /config` (`ssh_gateway.host` and `port`). Remote reads the gateway's
+public host key, shows its SHA256 fingerprint, and trusts it only after an
+administrator confirmed it.
+
+- The reader (`integration/sshgateway`) starts an SSH handshake, takes the key
+  in the host key callback, and stops. It never logs in. It offers the type it
+  already knows first, then ed25519, ecdsa, and rsa. A certificate is refused.
+  Any failure is `ErrHostUnreachable`, without detail.
+- The `/config` request goes only to the connection's address, with no
+  redirects and without the API key.
+- `state.json` keeps, for each gateway and Daytona address, the key that was
+  confirmed and the key that was seen last, each as `type base64`.
+- Remote records what it sees when a connection is saved, when it is tested,
+  and when it is read, at most once a minute. A failure never fails those
+  calls and keeps what is stored. Seeing a key never confirms it.
+- Status is `pending` while nothing is confirmed, `changed` when the gateway
+  presents another key than the confirmed one, and `confirmed` otherwise. The
+  connection lists them as `sshHostKeys`, with `fingerprint`, and
+  `previousFingerprint` for a changed key.
+- `POST /api/daytona/ssh-host-keys/confirm` with `{host, port, fingerprint}`
+  needs `daytona.connection.manage` and is audited as
+  `daytona.ssh_host_key.confirm`. The host and port must already be in the
+  state for the current address, or the answer is 404: Remote never dials an
+  address that Daytona did not name. It reads the key again, and confirms it
+  only when its fingerprint is the one in the request. Otherwise the answer is
+  409, "the host key is not the one shown, review it again", and the new key is
+  recorded as seen. A gateway that cannot be read answers 502.
 
 ## Ownership
 
@@ -65,7 +171,9 @@ A create writes a reservation to the ledger first, then calls Daytona with a
 label that holds the request key. If the answer is lost, the label lets Remote
 find the sandbox by searching, and a retry with the same `Idempotency-Key`
 returns it. Only a refusal of the very first attempt releases the reservation.
-Any other doubt keeps it and answers 502, asking the caller to retry with the same `Idempotency-Key`. Ledger writes
+Any other doubt keeps it and answers 502 with the fixed text "Daytona did not
+confirm the sandbox. Check the list of sandboxes before creating it again." A
+retry with the same `Idempotency-Key` still settles it. Ledger writes
 after a Daytona call ignore the caller's cancellation.
 
 ## Reconcile
@@ -81,7 +189,7 @@ seconds of the last one, and it stops waiting when the request is cancelled.
 
 | Daytona says | Remote answers |
 | --- | --- |
-| 401 or 403 | 502, the stored key was refused |
+| 401 or 403 | 502, "Daytona refused the API key" |
 | 404 from Daytona's own API | 404, the sandbox is gone |
 | 404 from anything else | 502, "Daytona could not complete the request" |
 | 402 | 502, budget exhausted |
@@ -96,7 +204,9 @@ seconds of the last one, and it stops waiting when the request is cancelled.
 
 - Daytona pauses a sandbox after 24 hours, whatever the idle setting.
 - Search lags behind creates. A new sandbox may be missing from a search for a while.
-- It has only been tested against the fake, not against Daytona.
+- It has only been tested against the fake, not against Daytona. The fake serves
+  `/config` and `/secrets/{name}`; the tests use a real in-process SSH server for
+  host keys.
 - A create whose answer stays lost holds its place under the limits for up to
   10 minutes. A sandbox found later than that is adopted without an owner, so
   only managers can operate it.

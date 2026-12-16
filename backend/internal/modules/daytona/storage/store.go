@@ -178,6 +178,8 @@ func (s *Store) createLocked() (daytona.State, error) {
 		OwnerSalt:  salt,
 		Limits:     daytona.DefaultLimits(),
 		Records:    []daytona.Record{},
+		ModelKeys:  []daytona.ModelKey{},
+		HostKeys:   []daytona.HostKey{},
 	}
 	if err := s.write(daytona.StateFile, state); err != nil {
 		return daytona.State{}, err

@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -50,7 +52,7 @@ func TestChangedAddressWithoutKeyIsRefused(t *testing.T) {
 	if received.Load() != 0 {
 		t.Fatalf("the new host received %d requests", received.Load())
 	}
-	if after := connection(t, e); after != before {
+	if after := connection(t, e); !reflect.DeepEqual(after, before) {
 		t.Fatalf("the connection changed: %+v -> %+v", before, after)
 	}
 }
@@ -118,7 +120,7 @@ func TestFailedVerificationKeepsTheConnection(t *testing.T) {
 	e := newEnv(t)
 	before := connection(t, e)
 	e.call(admin, "PUT", daytona.ConnectionRoute, map[string]string{"apiKey": "a-key-daytona-refuses"}).want(t, 502)
-	if after := connection(t, e); after != before {
+	if after := connection(t, e); !reflect.DeepEqual(after, before) {
 		t.Fatalf("the connection changed: %+v -> %+v", before, after)
 	}
 
@@ -132,7 +134,7 @@ func TestFailedVerificationKeepsTheConnection(t *testing.T) {
 			t.Fatalf("the refusal does not name %s: %s", name, got.body)
 		}
 	}
-	if after := connection(t, e); after != before {
+	if after := connection(t, e); !reflect.DeepEqual(after, before) {
 		t.Fatalf("the connection changed: %+v -> %+v", before, after)
 	}
 }
@@ -172,7 +174,7 @@ func TestConnectionReportAndFiles(t *testing.T) {
 		t.Fatalf("folder: %v %v", stat, err)
 	}
 
-	e.call(admin, "DELETE", daytona.ConnectionRoute, nil).want(t, 204)
+	e.call(admin, "DELETE", daytona.ConnectionRoute, nil).want(t, 200)
 	after := connection(t, e)
 	if after.KeySet || after.APIURL != daytona.DefaultAPIURL || after.InstanceID != "" {
 		t.Fatalf("after delete: %+v", after)
@@ -196,8 +198,9 @@ func TestConnectionTestReportsFailureAsResult(t *testing.T) {
 	}
 	e.fake.SetPermissions(daytonatest.ReadSandboxes, daytonatest.WriteSandboxes, daytonatest.DeleteSandboxes, daytonatest.ReadImages)
 	e.call(admin, "POST", daytona.ConnectionTestRoute, nil).want(t, 200).into(t, &result)
-	if !result.OK || len(result.MissingPermissions) != 1 || result.MissingPermissions[0] != "read:spending" {
-		t.Fatalf("result = %+v, want ok with the spending permission missing", result)
+	want := []string{"read:spending", "read:secrets", "write:secrets", "delete:secrets"}
+	if !result.OK || !slices.Equal(result.MissingPermissions, want) {
+		t.Fatalf("result = %+v, want ok with %v missing", result, want)
 	}
 	e.fake.SetKey("rotated")
 	e.call(admin, "POST", daytona.ConnectionTestRoute, nil).want(t, 200).into(t, &result)

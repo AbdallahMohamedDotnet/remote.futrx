@@ -3,6 +3,7 @@ package main
 import (
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/daytonaapi"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/sshgateway"
 	daytonaservice "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	daytonatransport "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/transport"
 )
@@ -26,5 +27,6 @@ func newDaytonaService(
 		dataDir, daytonaapi.New(), users, projects,
 		daytonaservice.WithAuthorizer(authorizer),
 		daytonaservice.WithAudit(auditLog),
+		daytonaservice.WithHostKeyReader(sshgateway.New()),
 	)
 }

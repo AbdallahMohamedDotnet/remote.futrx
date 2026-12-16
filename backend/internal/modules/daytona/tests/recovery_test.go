@@ -58,7 +58,7 @@ func TestStaleSearchThenReplayWithTheSameKey(t *testing.T) {
 	e.fake.SetStaleSearch(true)
 	dropCreates(e)
 	got := e.create(alice, "lost", "Idempotency-Key", "lost-2").want(t, 502)
-	if !strings.Contains(string(got.body), "Retry with the same Idempotency-Key") {
+	if !strings.Contains(string(got.body), "Check the list of sandboxes before creating it again.") {
 		t.Fatalf("body = %s", got.body)
 	}
 	e.fake.ClearFaults()

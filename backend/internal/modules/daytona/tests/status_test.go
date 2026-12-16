@@ -60,7 +60,7 @@ func TestStatusReasonIsAFixedSentence(t *testing.T) {
 	e := newEnv(t)
 	e.fake.SetKey("rotated")
 	got := status(t, e, alice)
-	if got.Reachable || got.Reason != "Daytona refused the stored API key." {
+	if got.Reachable || got.Reason != "Daytona refused the API key." {
 		t.Fatalf("status = %+v", got)
 	}
 }

@@ -8,6 +8,9 @@ It serves the contract's JSON shapes and error envelope, so the real Daytona Go
 SDK runs against it, and it can be made to fail the way a real service does
 (`Inject`: refusals, answers lost after the work was done, delayed answers;
 `SetStaleSearch`; `Remove`; `Seed`). `Requests` records what it received.
+It also serves `GET /config` without a key (`Options.SSHHost` and `SSHPort` name
+the SSH gateway) and the secrets routes, which check Daytona's rules for names
+and allowed hosts and never return a value; `Secret` reads one back for tests.
 `Advance` moves its clock so state changes that take `Latency` finish.
 
 `testdata/api-openapi-subset.json` is the part of Daytona's OpenAPI contract

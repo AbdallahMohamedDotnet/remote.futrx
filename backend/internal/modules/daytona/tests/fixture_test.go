@@ -21,6 +21,7 @@ import (
 	coretransport "github.com/futrx-com/remote.futrx.com/internal/core/transport"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/daytonaapi"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/sshgateway"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/transport"
@@ -163,6 +164,7 @@ type settings struct {
 	limits  func(*daytona.Limits)
 	store   func(service.Store) service.Store
 	remote  func(service.Remote) service.Remote
+	gateway *sshServer
 }
 
 // setting changes how an env starts.
@@ -187,6 +189,11 @@ func withScript(script *scripted) setting {
 			return script
 		}
 	}
+}
+
+// withGateway makes the fake Daytona name this SSH server as its gateway.
+func withGateway(gateway *sshServer) setting {
+	return func(s *settings) { s.gateway = gateway }
 }
 
 // withStore wraps the store the service uses.
@@ -230,7 +237,11 @@ func newEnv(t *testing.T, options ...setting) *env {
 	}
 	e := &env{t: t, dir: t.TempDir(), clock: &clock{at: time.Date(2030, 1, 1, 12, 0, 0, 0, time.UTC)}, audit: &auditLog{}}
 	evidence.secret(daytonatest.DefaultKey)
-	e.fake = daytonatest.New(daytonatest.Options{Now: e.clock.now})
+	fakeOptions := daytonatest.Options{Now: e.clock.now}
+	if cfg.gateway != nil {
+		fakeOptions.SSHHost, fakeOptions.SSHPort = gatewayHost, cfg.gateway.port()
+	}
+	e.fake = daytonatest.New(fakeOptions)
 	e.daytona = httptest.NewServer(http.HandlerFunc(e.front))
 	t.Cleanup(e.daytona.Close)
 
@@ -264,7 +275,8 @@ func newEnv(t *testing.T, options ...setting) *env {
 		remote = cfg.remote(remote)
 	}
 	e.svc = service.New(store, remote, e.people, projectList{projectA: true},
-		service.WithAuthorizer(e.perms), service.WithAudit(e.audit), service.WithClock(e.clock.now))
+		service.WithAuthorizer(e.perms), service.WithAudit(e.audit), service.WithClock(e.clock.now),
+		service.WithHostKeyReader(sshgateway.New()))
 
 	mux := http.NewServeMux()
 	transport.New(e.svc).RegisterRoutes(mux)

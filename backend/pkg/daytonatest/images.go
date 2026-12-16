@@ -8,7 +8,7 @@ import (
 // permissionNames is the full list, as the key reports it.
 func (s *Server) permissionNames() []string {
 	names := []string{}
-	for _, name := range []string{ReadSandboxes, WriteSandboxes, DeleteSandboxes, ReadImages, ReadSpending} {
+	for _, name := range []string{ReadSandboxes, WriteSandboxes, DeleteSandboxes, ReadImages, ReadSpending, ReadSecrets, WriteSecrets, DeleteSecrets} {
 		if s.perms[name] {
 			names = append(names, name)
 		}

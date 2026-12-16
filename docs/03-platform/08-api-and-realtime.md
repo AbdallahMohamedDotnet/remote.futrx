@@ -36,8 +36,10 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | GET, PUT, DELETE | `/api/admin/email` | Read, replace, or clear the SMTP sender configuration; admin only |
 | POST | `/api/admin/email/test` | Send a test email from the configured sender; admin only |
 | GET | `/api/daytona/status` | Whether Daytona is connected, enabled, and reachable, and what the caller may do |
-| GET, PUT, DELETE | `/api/daytona/connection` | Read (without the key), replace, or remove the Daytona connection; needs `daytona.connection.manage` |
+| GET, PUT, DELETE | `/api/daytona/connection` | Read (without the key), replace, or remove the Daytona connection; removing first tries to delete the model key secrets and answers `{"remainingSecrets":[...]}`; needs `daytona.connection.manage` |
 | POST | `/api/daytona/connection/test` | Check the stored connection; the result reports failures |
+| PUT, DELETE | `/api/daytona/model-keys/{provider}` | Give Daytona the model key of `anthropic` or `openai` as a secret limited to that provider's host, or delete it; needs `daytona.connection.manage` |
+| POST | `/api/daytona/ssh-host-keys/confirm` | Confirm the SSH host key of a gateway Daytona named, by fingerprint; needs `daytona.connection.manage` |
 | GET, PUT | `/api/daytona/limits` | Read or replace the limits on sandboxes |
 | GET | `/api/daytona/images`, `/api/daytona/usage` | Images the caller may use; spending and sandbox counts |
 | GET, POST | `/api/daytona/sandboxes` | List (`scope=mine` or `all`, paged) or create a sandbox; `Idempotency-Key` makes a create safe to retry |

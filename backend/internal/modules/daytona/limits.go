@@ -25,6 +25,9 @@ type Limits struct {
 	// allows any image in the Daytona project.
 	AllowedImages []string      `json:"allowedImages"`
 	Network       NetworkPolicy `json:"network"`
+	// SendProjectSecrets lets a chat in a sandbox receive the project's
+	// secrets. It is off until an administrator turns it on.
+	SendProjectSecrets bool `json:"sendProjectSecrets"`
 }
 
 // NetworkPolicy is the outbound network access of a new sandbox. The zero

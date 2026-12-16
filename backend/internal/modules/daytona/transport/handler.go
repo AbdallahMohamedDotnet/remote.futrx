@@ -40,6 +40,9 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST "+daytona.ConnectionTestRoute, h.testConnection)
 	mux.HandleFunc("GET "+daytona.LimitsRoute, h.getLimits)
 	mux.HandleFunc("PUT "+daytona.LimitsRoute, h.putLimits)
+	mux.HandleFunc("PUT "+daytona.ModelKeysRoute+"/{"+daytona.ProviderWildcard+"}", h.putModelKey)
+	mux.HandleFunc("DELETE "+daytona.ModelKeysRoute+"/{"+daytona.ProviderWildcard+"}", h.deleteModelKey)
+	mux.HandleFunc("POST "+daytona.HostKeyConfirmRoute, h.confirmHostKey)
 	mux.HandleFunc("GET "+daytona.ImagesRoute, h.images)
 	mux.HandleFunc("GET "+daytona.UsageRoute, h.usage)
 	mux.HandleFunc("GET "+daytona.SandboxesRoute, h.list)
@@ -92,7 +95,8 @@ func (h *Handler) deleteConnection(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	noContent(w, h.service.DeleteConnection(r.Context(), caller))
+	result, err := h.service.DeleteConnection(r.Context(), caller)
+	reply(w, http.StatusOK, result, err)
 }
 
 // testConnection checks the saved connection against Daytona.
@@ -103,6 +107,43 @@ func (h *Handler) testConnection(w http.ResponseWriter, r *http.Request) {
 	}
 	result, err := h.service.TestConnection(r.Context(), caller)
 	reply(w, http.StatusOK, result, err)
+}
+
+// putModelKey gives Daytona a provider's model key.
+func (h *Handler) putModelKey(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	var update daytona.ModelKeyUpdate
+	if !decode(w, r, &update) {
+		return
+	}
+	info, err := h.service.SetModelKey(r.Context(), caller, r.PathValue(daytona.ProviderWildcard), update)
+	reply(w, http.StatusOK, info, err)
+}
+
+// deleteModelKey removes a provider's model key from Daytona.
+func (h *Handler) deleteModelKey(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	noContent(w, h.service.DeleteModelKey(r.Context(), caller, r.PathValue(daytona.ProviderWildcard)))
+}
+
+// confirmHostKey confirms the SSH host key of a gateway.
+func (h *Handler) confirmHostKey(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	var request daytona.HostKeyConfirmation
+	if !decode(w, r, &request) {
+		return
+	}
+	info, err := h.service.ConfirmHostKey(r.Context(), caller, request)
+	reply(w, http.StatusOK, info, err)
 }
 
 // getLimits returns the limits.
@@ -293,6 +334,11 @@ func sendError(w http.ResponseWriter, err error) {
 		{daytona.ErrIdempotencyConflict, http.StatusConflict},
 		{daytona.ErrCreateInProgress, http.StatusConflict},
 		{daytona.ErrRemoteConflict, http.StatusConflict},
+		{daytona.ErrHostKeyMismatch, http.StatusConflict},
+		{daytona.ErrModelKeyInUse, http.StatusConflict},
+		{daytona.ErrSecretNameTaken, http.StatusConflict},
+		{daytona.ErrRemoteStale, http.StatusConflict},
+		{daytona.ErrHostUnreachable, http.StatusBadGateway},
 		{daytona.ErrCreateUncertain, http.StatusBadGateway},
 		{daytona.ErrDaytonaCredentials, http.StatusBadGateway},
 		{daytona.ErrRemoteBudget, http.StatusBadGateway},

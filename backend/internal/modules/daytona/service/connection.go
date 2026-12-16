@@ -30,13 +30,13 @@ func (c *connections) info(ctx context.Context) (daytona.ConnectionInfo, error) 
 		return daytona.ConnectionInfo{}, err
 	}
 	if !configured {
-		return daytona.ConnectionInfo{APIURL: daytona.DefaultAPIURL}, nil
+		return describe(daytona.Connection{APIURL: daytona.DefaultAPIURL}, daytona.State{}), nil
 	}
 	state, err := c.store.State(ctx)
 	if err != nil {
 		return daytona.ConnectionInfo{}, err
 	}
-	return conn.Info(state.InstanceID), nil
+	return describe(conn, state), nil
 }
 
 // save verifies a change to the connection against Daytona and saves it.
@@ -97,14 +97,12 @@ func (c *connections) save(ctx context.Context, update daytona.ConnectionUpdate)
 		return daytona.ConnectionInfo{}, err
 	}
 	c.probe.reset()
-	return candidate.Info(state.InstanceID), nil
+	return describe(candidate, state), nil
 }
 
-// remove forgets the address and key. The identity, ledger, and limits stay,
-// and nothing is changed in Daytona.
-func (c *connections) remove(ctx context.Context) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+// forget forgets the address and key. The identity, ledger, and limits stay,
+// and nothing is changed in Daytona. The caller holds mu.
+func (c *connections) forget(ctx context.Context) error {
 	err := c.store.DeleteConnection(ctx)
 	c.probe.reset()
 	return err
@@ -166,6 +164,16 @@ func (c *connections) reachable(ctx context.Context) (bool, string) {
 	})
 }
 
+// describe is what the API reports about a connection: its address and
+// project, whether a key is saved, and the model keys and SSH host keys that
+// belong to that address and project.
+func describe(conn daytona.Connection, state daytona.State) daytona.ConnectionInfo {
+	info := conn.Info(state.InstanceID)
+	info.ModelKeys = state.ModelKeyInfos(conn.ProjectID)
+	info.SSHHostKeys = state.HostKeyInfos(conn.APIURL)
+	return info
+}
+
 // missingRequired lists the permissions Remote needs that the key lacks.
 func missingRequired(granted []string) []string {
 	missing := []string{}
@@ -179,10 +187,13 @@ func missingRequired(granted []string) []string {
 
 // missingOptional lists the optional permissions the key lacks.
 func missingOptional(granted []string) []string {
-	if slices.Contains(granted, daytona.PermissionReadSpending) {
-		return []string{}
+	missing := []string{}
+	for _, name := range []string{daytona.PermissionReadSpending, daytona.PermissionReadSecrets, daytona.PermissionWriteSecrets, daytona.PermissionDeleteSecrets} {
+		if !slices.Contains(granted, name) {
+			missing = append(missing, name)
+		}
 	}
-	return []string{daytona.PermissionReadSpending}
+	return missing
 }
 
 // reasonFor is a fixed sentence for why a call to Daytona failed.

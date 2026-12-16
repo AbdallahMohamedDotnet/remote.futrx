@@ -6,7 +6,9 @@ package daytonaapi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -229,6 +231,142 @@ func (c *Client) Delete(ctx context.Context, conn daytona.Connection, id string)
 	})
 }
 
+// SetSecret writes a project secret, replacing one of the same name. Daytona
+// sends its value only to the allowed hosts and never returns it. The
+// description is always given, so Daytona does not read the old secret first.
+func (c *Client) SetSecret(ctx context.Context, conn daytona.Connection, secret daytona.RemoteSecret) error {
+	return c.call(conn, func(client *sdk.Client) error {
+		_, err := client.Secrets().Set(ctx, secret.Name, secret.Value.Reveal(), &sdk.SetSecretOptions{
+			AllowedDomains: append([]string{}, secret.AllowedDomains...),
+			Description:    &secret.Description,
+			IfNotExists:    secret.CreateOnly,
+		})
+		return err
+	})
+}
+
+// SecretDescription reads the description of a project secret, and whether the
+// secret exists. Daytona never returns the value.
+func (c *Client) SecretDescription(ctx context.Context, conn daytona.Connection, name string) (string, bool, error) {
+	description, found := "", false
+	err := c.call(conn, func(client *sdk.Client) error {
+		secret, err := client.Secrets().Get(ctx, name)
+		if errors.Is(err, sdk.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		found = true
+		if secret.Description != nil {
+			description = *secret.Description
+		}
+		return nil
+	})
+	return description, found, err
+}
+
+// DeleteSecret deletes a project secret. A secret Daytona does not have is
+// reported as daytona.ErrNotFound.
+func (c *Client) DeleteSecret(ctx context.Context, conn daytona.Connection, name string) error {
+	return c.call(conn, func(client *sdk.Client) error {
+		return client.Secrets().Delete(ctx, name)
+	})
+}
+
+// SandboxSecrets reads the project secrets attached to a sandbox, with the
+// token the next change must carry. A sandbox Daytona does not have is
+// reported as daytona.ErrNotFound.
+func (c *Client) SandboxSecrets(ctx context.Context, conn daytona.Connection, id string) (daytona.SandboxSecrets, error) {
+	var found daytona.SandboxSecrets
+	err := c.call(conn, func(client *sdk.Client) error {
+		sandbox, err := client.Get(ctx, id, nil)
+		if err != nil {
+			return err
+		}
+		info, err := sandbox.GetSecrets(ctx)
+		if err != nil {
+			return err
+		}
+		found.ETag = info.ETag
+		found.Attachments = []daytona.SecretAttachment{}
+		if len(info.Bindings) == len(info.Secrets) {
+			for _, binding := range info.Bindings {
+				found.Attachments = append(found.Attachments, daytona.SecretAttachment{Name: binding.Name, Env: binding.Env})
+			}
+			return nil
+		}
+		for _, name := range info.Secrets {
+			found.Attachments = append(found.Attachments, daytona.SecretAttachment{Name: name})
+		}
+		return nil
+	})
+	return found, err
+}
+
+// SetSandboxSecrets replaces what is attached to a sandbox. etag is the token
+// of the read it is based on; a change made since is daytona.ErrRemoteStale.
+func (c *Client) SetSandboxSecrets(ctx context.Context, conn daytona.Connection, id string, attachments []daytona.SecretAttachment, etag string) error {
+	return c.call(conn, func(client *sdk.Client) error {
+		sandbox, err := client.Get(ctx, id, nil)
+		if err != nil {
+			return err
+		}
+		wanted := make([]sdk.SandboxSecretAttachment, 0, len(attachments))
+		for _, attachment := range attachments {
+			wanted = append(wanted, sdk.SandboxSecretAttachment{Name: attachment.Name, Env: attachment.Env})
+		}
+		_, err = sandbox.ReplaceSecretAttachments(ctx, wanted, &sdk.IfMatchOptions{IfMatch: etag})
+		return err
+	})
+}
+
+// SSHGateway reads the SSH gateway Daytona names in its public configuration.
+// The request carries no API key, goes only to the connection's address, and
+// follows no redirect. An address without a gateway is not an error: the host
+// is empty.
+func (c *Client) SSHGateway(ctx context.Context, conn daytona.Connection) (string, int, error) {
+	target, err := url.Parse(conn.APIURL)
+	if err != nil || target.Host == "" {
+		return "", 0, &daytona.RemoteError{Kind: daytona.ErrRemoteRejected}
+	}
+	home, err := url.Parse(sdk.DefaultAPIURL)
+	if err != nil {
+		return "", 0, &daytona.RemoteError{Kind: daytona.ErrRemoteRejected}
+	}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, home.JoinPath(daytona.ConfigPath).String(), nil)
+	if err != nil {
+		return "", 0, &daytona.RemoteError{Kind: daytona.ErrRemoteRejected}
+	}
+	request.Header.Set("Accept", "application/json")
+	client := &http.Client{
+		Transport:     newRouting(c.pool, target, home),
+		Timeout:       daytona.RemoteRequestTimeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
+	response, err := client.Do(request)
+	if err != nil {
+		return "", 0, &daytona.RemoteError{Kind: daytona.ErrRemoteUncertain}
+	}
+	defer func() { _ = response.Body.Close() }()
+	if response.StatusCode != http.StatusOK {
+		return "", 0, &daytona.RemoteError{Kind: configFailure(response.StatusCode)}
+	}
+	var config struct {
+		SSHGateway *struct {
+			Host string `json:"host"`
+			Port int    `json:"port"`
+		} `json:"ssh_gateway"`
+	}
+	if err := json.NewDecoder(io.LimitReader(response.Body, daytona.RemoteMaxResponseSize)).Decode(&config); err != nil {
+		return "", 0, &daytona.RemoteError{Kind: daytona.ErrRemoteUncertain}
+	}
+	if config.SSHGateway == nil {
+		return "", 0, nil
+	}
+	return config.SSHGateway.Host, config.SSHGateway.Port, nil
+}
+
 // call builds an SDK client for conn, runs do with it, closes it, and turns
 // any failure into a daytona.RemoteError.
 func (c *Client) call(conn daytona.Connection, do func(*sdk.Client) error) error {
@@ -297,6 +435,10 @@ func kindOf(detail *sdk.Error) error {
 		return daytona.ErrRemoteUnavailable
 	case status == http.StatusConflict:
 		return daytona.ErrRemoteConflict
+	case status == http.StatusPreconditionFailed && detail.Code == "SECRET_ALREADY_EXISTS":
+		return daytona.ErrSecretNameTaken
+	case status == http.StatusPreconditionFailed:
+		return daytona.ErrRemoteStale
 	case status == http.StatusPaymentRequired:
 		return daytona.ErrRemoteBudget
 	case status == http.StatusTooManyRequests:
@@ -309,6 +451,18 @@ func kindOf(detail *sdk.Error) error {
 		return daytona.ErrRemoteUnavailable
 	}
 	return daytona.ErrRemoteUncertain
+}
+
+// configFailure chooses the module's error kind for a refused read of
+// Daytona's public configuration, by its status.
+func configFailure(status int) error {
+	switch {
+	case status == http.StatusTooManyRequests:
+		return daytona.ErrRemoteRateLimit
+	case status >= 300 && status < 400, status >= 500:
+		return daytona.ErrRemoteUnavailable
+	}
+	return daytona.ErrRemoteRejected
 }
 
 // remoteSandbox maps an SDK sandbox snapshot to the module's type.

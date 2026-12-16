@@ -1,10 +1,10 @@
 def refs: [.. | objects | .["$ref"]? | select(type == "string" and startswith("#/components/"))] | unique;
 def path_of: ltrimstr("#/components/") | split("/");
 . as $doc
-| ["/api-keys/current","/sandboxes","/sandboxes/search","/sandboxes/{sandbox_id}","/sandboxes/{sandbox_id}/start","/sandboxes/{sandbox_id}/stop","/sandboxes/{sandbox_id}/pause","/sandboxes/{sandbox_id}/resume","/images","/images/search","/images/{id}","/usage/budget"] as $keep
+| ["/api-keys/current","/sandboxes","/sandboxes/search","/sandboxes/{sandbox_id}","/sandboxes/{sandbox_id}/start","/sandboxes/{sandbox_id}/stop","/sandboxes/{sandbox_id}/pause","/sandboxes/{sandbox_id}/resume","/images","/images/search","/images/{id}","/usage/budget","/config","/secrets/{name}","/sandboxes/{sandbox_id}/access-token","/sandboxes/{sandbox_id}/secrets"] as $keep
 | ($doc.paths
    | with_entries(select(.key as $k | $keep | index($k)))
-   | with_entries(.value |= with_entries(select(.key | IN("get", "post", "delete", "parameters"))))) as $paths
+   | with_entries(.value |= with_entries(select(.key | IN("get", "post", "put", "delete", "parameters"))))) as $paths
 | ({names: ({paths: $paths} | refs), prev: []}
    | until(.names == .prev;
        .prev = .names

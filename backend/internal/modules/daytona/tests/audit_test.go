@@ -111,7 +111,7 @@ func TestAuditEntriesCarryTheProjectAndSafeText(t *testing.T) {
 	e.fake.SetKey("rotated")
 	e.create(alice, "refused-by-daytona").want(t, 502)
 	for _, entry := range e.audit.of(coreaudit.ActionDaytonaSandboxCreate) {
-		if !entry.OK && !strings.HasPrefix(entry.Error, "Daytona refused the stored API key") {
+		if !entry.OK && !strings.HasPrefix(entry.Error, "Daytona refused the API key") {
 			t.Fatalf("entry error = %q", entry.Error)
 		}
 	}

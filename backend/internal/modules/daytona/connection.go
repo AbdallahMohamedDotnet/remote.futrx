@@ -32,6 +32,10 @@ type ConnectionInfo struct {
 	KeyHint    string `json:"keyHint,omitempty"`
 	InstanceID string `json:"instanceId"`
 	CheckedAt  int64  `json:"checkedAt,omitempty"`
+	// ModelKeys lists both providers, anthropic first, whether or not a key
+	// is set. SSHHostKeys lists the gateways Daytona named for this address.
+	ModelKeys   []ModelKeyInfo `json:"modelKeys"`
+	SSHHostKeys []HostKeyInfo  `json:"sshHostKeys"`
 }
 
 // TestResult is the outcome of checking the connection against Daytona.
@@ -42,6 +46,13 @@ type TestResult struct {
 	ProjectName        string   `json:"projectName,omitempty"`
 	MissingPermissions []string `json:"missingPermissions"`
 	CheckedAt          int64    `json:"checkedAt"`
+}
+
+// Disconnection is the outcome of removing the connection. RemainingSecrets
+// names the model key secrets Daytona was not confirmed to have deleted; they
+// must be deleted in Daytona.
+type Disconnection struct {
+	RemainingSecrets []string `json:"remainingSecrets"`
 }
 
 // ConnectionUpdate is a change to the connection. A nil field keeps what is
@@ -73,17 +84,27 @@ func (Secret) MarshalText() ([]byte, error) { return []byte(Redacted), nil }
 // call it.
 func (s Secret) Reveal() string { return string(s) }
 
+// Hint returns the last characters of the credential, or nothing when it is
+// too short for them to be safe to show.
+func (s Secret) Hint() string {
+	if len(s) < KeyHintMinLength {
+		return ""
+	}
+	return string(s[len(s)-KeyHintLength:])
+}
+
 // Info describes the connection for the API: whether a key is saved and,
 // for a long enough key, its last characters. instanceID is the
 // installation's identifier.
 func (c Connection) Info(instanceID string) ConnectionInfo {
-	info := ConnectionInfo{APIURL: c.APIURL, ProjectID: c.ProjectID, CheckedAt: c.CheckedAt}
-	if key := c.APIKey.Reveal(); key != "" {
+	info := ConnectionInfo{
+		APIURL: c.APIURL, ProjectID: c.ProjectID, CheckedAt: c.CheckedAt,
+		ModelKeys: []ModelKeyInfo{}, SSHHostKeys: []HostKeyInfo{},
+	}
+	if c.APIKey != "" {
 		info.KeySet = true
 		info.InstanceID = instanceID
-		if len(key) >= KeyHintMinLength {
-			info.KeyHint = key[len(key)-KeyHintLength:]
-		}
+		info.KeyHint = c.APIKey.Hint()
 	}
 	return info
 }

@@ -51,6 +51,37 @@
         ]
       }
     },
+    "/config": {
+      "get": {
+        "description": "Returns public settings clients need before signing in.",
+        "operationId": "get_config",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Config"
+                }
+              }
+            },
+            "description": "The runtime configuration",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [],
+        "summary": "Get the runtime configuration",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/images": {
       "get": {
         "deprecated": true,
@@ -1569,6 +1600,152 @@
         ]
       }
     },
+    "/sandboxes/{sandbox_id}/access-token": {
+      "post": {
+        "operationId": "mint_sandbox_access_token",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SandboxId"
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/MintSandboxAccessTokenRequest"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxAccessToken"
+                }
+              }
+            },
+            "description": "The created sandbox access token",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "An operation, lifetime, or port is invalid (`BAD_REQUEST`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Sandbox not found",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The sandbox is in a terminal status (`CONFLICT`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request body is too large (`PAYLOAD_TOO_LARGE`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Access tokens are temporarily unavailable (`SERVICE_UNAVAILABLE`)",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "write:sandboxes"
+            ]
+          },
+          {
+            "platform_token": [
+              "write:sandboxes"
+            ]
+          }
+        ],
+        "summary": "Mint a sandbox access token",
+        "tags": [
+          "sandboxes"
+        ]
+      }
+    },
     "/sandboxes/{sandbox_id}/pause": {
       "post": {
         "operationId": "pause_sandbox",
@@ -1782,6 +1959,283 @@
           }
         ],
         "summary": "Resume a sandbox",
+        "tags": [
+          "sandboxes"
+        ]
+      }
+    },
+    "/sandboxes/{sandbox_id}/secrets": {
+      "get": {
+        "operationId": "get_sandbox_secrets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SandboxId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSecrets"
+                }
+              }
+            },
+            "description": "The sandbox secrets",
+            "headers": {
+              "ETag": {
+                "description": "Revision token for the next conditional update",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The sandbox class does not support runtime secrets (`BAD_REQUEST`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Sandbox not found",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "read:sandboxes",
+              "read:secrets"
+            ]
+          },
+          {
+            "platform_token": [
+              "read:sandboxes",
+              "read:secrets"
+            ]
+          }
+        ],
+        "summary": "Get the sandbox secrets",
+        "tags": [
+          "sandboxes"
+        ]
+      },
+      "put": {
+        "description": "On a running macOS sandbox, new processes inherit newly attached placeholders, but existing processes keep their original environment. After the sandbox applies the revision, it stops substituting the detached secret's value even if its placeholder remains in the environment.",
+        "operationId": "set_sandbox_secrets",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SandboxId"
+          },
+          {
+            "description": "The `ETag` from the last read or update of these secrets",
+            "in": "header",
+            "name": "If-Match",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSandboxSecretsRequest"
+              }
+            }
+          },
+          "description": "Full replacement of the secrets attached to the sandbox, by project secret name and optionally the environment variable each is injected under. Values are never sent or returned.",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SandboxSecrets"
+                }
+              }
+            },
+            "description": "Accepted: the sandbox secrets update",
+            "headers": {
+              "ETag": {
+                "description": "Revision token for the next conditional update",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The request is invalid, names an unknown secret, moves an attached secret to another variable, or the sandbox class is unsupported (`BAD_REQUEST`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Sandbox not found",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A sandbox transition, memory snapshot or fork is in progress (`SECRETS_TRANSITION_IN_PROGRESS`). The sandbox has failed, was deleted or is lost (`CONFLICT`). The sandbox is a DGX Spark sandbox, which does not support runtime secrets (`NOT_SUPPORTED_FOR_CLASS`).",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The desired revision is stale (`STALE_SECRETS_REVISION`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The If-Match header is missing (`IF_MATCH_REQUIRED`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`BAD_GATEWAY`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`SERVICE_UNAVAILABLE`)",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "write:sandboxes",
+              "read:secrets"
+            ]
+          },
+          {
+            "platform_token": [
+              "write:sandboxes",
+              "read:secrets"
+            ]
+          }
+        ],
+        "summary": "Set the sandbox secrets",
         "tags": [
           "sandboxes"
         ]
@@ -2004,6 +2458,379 @@
         ]
       }
     },
+    "/secrets/{name}": {
+      "delete": {
+        "description": "Refused while a sandbox or bucket volume still references the secret.",
+        "operationId": "delete_secret",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SecretName"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Secret deleted",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secret not found",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A sandbox or bucket volume still references the secret, and the error names up to 20 of those the caller can read (`CONFLICT`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`BAD_GATEWAY`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`SERVICE_UNAVAILABLE`)",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "delete:secrets"
+            ]
+          },
+          {
+            "platform_token": [
+              "delete:secrets"
+            ]
+          }
+        ],
+        "summary": "Delete a secret",
+        "tags": [
+          "secrets"
+        ]
+      },
+      "get": {
+        "operationId": "get_secret",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SecretName"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Secret"
+                }
+              }
+            },
+            "description": "The secret metadata",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secret not found",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`BAD_GATEWAY`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`SERVICE_UNAVAILABLE`)",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "read:secrets"
+            ]
+          },
+          {
+            "platform_token": [
+              "read:secrets"
+            ]
+          }
+        ],
+        "summary": "Get a secret's metadata",
+        "tags": [
+          "secrets"
+        ]
+      },
+      "put": {
+        "description": "Values are encrypted at rest and are write-only. A name is 1 to 256\ncharacters: a letter or underscore, then letters, digits, underscores or\nhyphens. A name with a hyphen is attached to a sandbox under an explicit\n`env`.",
+        "operationId": "set_secret",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/SecretName"
+          },
+          {
+            "description": "Set to `*` to create only when the secret is absent",
+            "in": "header",
+            "name": "If-None-Match",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSecretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Secret"
+                }
+              }
+            },
+            "description": "The secret metadata, updated",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Secret"
+                }
+              }
+            },
+            "description": "The created secret metadata",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The name, request body, or conditional header is invalid (`BAD_REQUEST`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "A concurrent request created the secret; retry the request (`CONFLICT`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "The secret already exists (`SECRET_ALREADY_EXISTS`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "502": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable; try again (`BAD_GATEWAY`)",
+            "headers": {
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Secrets are temporarily unavailable (`SERVICE_UNAVAILABLE`)",
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "x-daytona-trace-id": {
+                "$ref": "#/components/headers/x-daytona-trace-id"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "api_key": [
+              "write:secrets"
+            ]
+          },
+          {
+            "platform_token": [
+              "write:secrets"
+            ]
+          }
+        ],
+        "summary": "Create or update a secret",
+        "tags": [
+          "secrets"
+        ]
+      }
+    },
     "/usage/budget": {
       "get": {
         "description": "Returns the project's monthly spend budget and its current status. A recent change can take up to 30 seconds to appear.",
@@ -2133,6 +2960,15 @@
           "type": "string"
         }
       },
+      "SecretName": {
+        "description": "The secret name",
+        "in": "path",
+        "name": "name",
+        "required": true,
+        "schema": {
+          "type": "string"
+        }
+      },
       "TimeoutMs": {
         "description": "Maximum time to block, in milliseconds. Default 30000, maximum 60000.",
         "in": "query",
@@ -2205,6 +3041,29 @@
       }
     },
     "schemas": {
+      "AnalyticsConfig": {
+        "description": "Browser analytics configuration.",
+        "properties": {
+          "api_key": {
+            "description": "Public browser analytics key.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Environment tag the browser stamps on its events.",
+            "type": "string"
+          },
+          "host": {
+            "description": "Ingestion host the browser talks to.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "api_key",
+          "host",
+          "environment"
+        ],
+        "type": "object"
+      },
       "ApiErrorCode": {
         "description": "Stable machine-readable error codes, returned as `ErrorBody.code`\nwhen `source` is `DAYTONA_API`.",
         "enum": [
@@ -2364,6 +3223,108 @@
         "required": [
           "id",
           "status"
+        ],
+        "type": "object"
+      },
+      "Config": {
+        "description": "The `/config` response body.",
+        "properties": {
+          "analytics": {
+            "description": "Browser analytics configuration. `null` when analytics is disabled.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AnalyticsConfig"
+              }
+            ]
+          },
+          "analytics_url": {
+            "description": "Public base URL for spending analytics. `null` when unavailable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "api_url": {
+            "description": "Public base URL of this API when the deployment advertises one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "billing_enabled": {
+            "description": "Whether billing features are available.",
+            "type": "boolean"
+          },
+          "build_sha": {
+            "description": "API build identifier; `unknown` when unavailable.",
+            "type": "string"
+          },
+          "built_at": {
+            "description": "API build time; `null` when unavailable.",
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "docs_url": {
+            "description": "Public documentation site URL for this deployment.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mcp_url": {
+            "description": "Public URL of the Daytona MCP endpoint. `null` when unavailable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "oidc": {
+            "description": "Login settings. `null` when login is unavailable.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/OidcPublicConfig"
+              }
+            ]
+          },
+          "ssh_gateway": {
+            "description": "SSH gateway endpoint clients should use. `null` when the deployment does\nnot publish one.",
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SshGatewayConfig"
+              }
+            ]
+          },
+          "toolbox_url": {
+            "description": "Base URL for sandbox tools that the browser should use.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "description": "Platform version, or `0.0.0-dev` when unavailable.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "oidc",
+          "ssh_gateway",
+          "analytics",
+          "billing_enabled",
+          "version",
+          "build_sha"
         ],
         "type": "object"
       },
@@ -3711,6 +4672,104 @@
         ],
         "type": "object"
       },
+      "MintSandboxAccessTokenRequest": {
+        "additionalProperties": false,
+        "description": "`POST …/access-token` request. All fields optional; an absent (or empty)\nbody is the full default mint.",
+        "properties": {
+          "operations": {
+            "description": "Requested operation subset (the sandbox-operation vocabulary:\n`toolbox`, `toolbox:exec`, `toolbox:fs`, `toolbox:git`, `desktop`,\n`ssh`, `sandbox:stop`, `sandbox:pause`, `sandbox:delete`).\nOmitted = the minter's full grantable set. An empty list is a valid\nports-only grant. Unknown strings, and operations outside the\nminter's grantable set, are a 400 — never a silent narrowing.",
+            "example": [
+              "toolbox:fs",
+              "ssh"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ports": {
+            "description": "Private-preview ports the token may reach: 1 to 65535, at most 128,\nwith duplicates collapsed. The sandbox daemon's ports 2280, 2281 and\n22220 are never preview ports and are refused. Omitted grants all\nports, and `[]` grants none.",
+            "example": [
+              3000
+            ],
+            "items": {
+              "format": "int32",
+              "maximum": 65535,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "ttl_seconds": {
+            "description": "Token lifetime in seconds. Omitted = the deployment default\n(3600 unless the deployment overrides it); values above the\ndeployment cap (86400 by default) are a 400. `expires_at` in the\nresponse is authoritative.",
+            "example": 900,
+            "format": "int64",
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "OidcProvider": {
+        "description": "Login provider used by the dashboard.",
+        "enum": [
+          "oidc",
+          "workos"
+        ],
+        "type": "string",
+        "x-daytona-open-enum": true
+      },
+      "OidcPublicConfig": {
+        "description": "OpenID Connect login settings.",
+        "properties": {
+          "audience": {
+            "description": "The API identifier requested during login. Present with the `oidc` provider; null with `workos`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "cli_client_id": {
+            "description": "Public OAuth client ID for native clients. `null` when unavailable.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "client_id": {
+            "description": "The dashboard's public OAuth client ID.",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "The issuer the API validates user tokens against.",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/OidcProvider",
+            "description": "Login provider used by the dashboard."
+          },
+          "scope": {
+            "description": "Default authorization scope requested during login.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "issuer",
+          "client_id",
+          "scope"
+        ],
+        "type": "object"
+      },
       "OutboundProxySettings": {
         "additionalProperties": false,
         "description": "The forward proxy a network policy sends egress through, as requested.",
@@ -4374,6 +5433,52 @@
         ],
         "type": "object"
       },
+      "SandboxAccessToken": {
+        "description": "`POST …/access-token` response.",
+        "properties": {
+          "access_token": {
+            "description": "The sandbox access token.",
+            "format": "password",
+            "type": "string"
+          },
+          "expires_at": {
+            "description": "Absolute expiry (RFC 3339). The token cannot be refreshed — mint a\nfresh one through this route instead.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "operations": {
+            "description": "The granted operations, canonical order — echoes what the token's\n`scope` claim carries.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "ports": {
+            "description": "The granted ports (sorted, deduped), or null for all ports.",
+            "items": {
+              "format": "int32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "token_type": {
+            "description": "Always `Bearer`.",
+            "example": "Bearer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_at",
+          "operations"
+        ],
+        "type": "object"
+      },
       "SandboxClass": {
         "enum": [
           "linux",
@@ -4599,6 +5704,90 @@
         ],
         "type": "object"
       },
+      "SandboxSecretBinding": {
+        "description": "One attached secret as a sandbox reports it.",
+        "properties": {
+          "env": {
+            "description": "The environment variable the secret is injected under.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The secret name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "env"
+        ],
+        "type": "object"
+      },
+      "SandboxSecrets": {
+        "description": "The secrets attached to a sandbox: the requested names and how far the\nsandbox has applied them.",
+        "properties": {
+          "applied_revision": {
+            "description": "Revision the sandbox has applied, or null before the first one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bindings": {
+            "description": "The requested secrets and the environment variable each is injected\nunder, in the order of `secrets`.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxSecretBinding"
+            },
+            "type": "array"
+          },
+          "capture_status": {
+            "description": "For a restored or forked sandbox, how much of the source's secrets the\ncopy received: `complete`, `partial` or an unknown status.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "capture_unresolved_count": {
+            "description": "For a `partial` copy, how many of the source's secrets the copy did not\nreceive.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "desired_revision": {
+            "description": "Revision of the requested secrets.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "error": {
+            "description": "Failure detail when the requested secrets could not be applied.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "secrets": {
+            "description": "Names of the project secrets requested for the sandbox.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Application status of the requested secrets: `pending`, `applied` or\n`failed`; null before the first change.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "secrets",
+          "desired_revision"
+        ],
+        "type": "object"
+      },
       "SandboxStatus": {
         "enum": [
           "queued",
@@ -4625,6 +5814,47 @@
         ],
         "type": "string",
         "x-daytona-open-enum": true
+      },
+      "Secret": {
+        "description": "Secret metadata. The value is write-only.",
+        "properties": {
+          "allowed_domains": {
+            "description": "The hosts the secret's value may be sent to. `[\"*\"]` means any host\nthe platform has verified; an empty list means the secret is sent\nnowhere.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "created_at": {
+            "description": "When the secret was created.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "description": "The user-facing description, or null when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "name": {
+            "description": "The secret name.",
+            "example": "OPENAI_API_KEY",
+            "type": "string"
+          },
+          "updated_at": {
+            "description": "When the secret was last updated.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "allowed_domains",
+          "name",
+          "created_at",
+          "updated_at"
+        ],
+        "type": "object"
       },
       "SetSandboxNetworkPolicyRequest": {
         "additionalProperties": false,
@@ -4667,6 +5897,50 @@
         },
         "type": "object"
       },
+      "SetSandboxSecretsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "secrets": {
+            "description": "The complete desired set of project secrets. Each is a secret name or\nan object that names the variable. A secret already attached keeps its\nvariable unless the item sets `env`; a newly attached one is injected\nunder its own name unless the item sets `env`. Required; send `[]` to\ndetach every secret.",
+            "items": {
+              "$ref": "#/components/schemas/SandboxSecretAttachment"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "secrets"
+        ],
+        "type": "object"
+      },
+      "SetSecretRequest": {
+        "additionalProperties": false,
+        "description": "A secret value and its metadata. Values are encrypted at rest and are\nwrite-only.",
+        "properties": {
+          "allowed_domains": {
+            "description": "Required per-secret egress scope: hostnames or `*.` wildcards, or\n`[\"*\"]` for any verified host. Hostnames must be ASCII with at least two\nLDH labels (1..63 characters each, no leading/trailing hyphen; at most\n253 characters total). IP literals and public-suffix wildcards are\nrejected. Entries are lowercased, one trailing dot is removed, and\nduplicates are removed in input order on create and update.\nEmpty or omitted is rejected. Existing stored rows are not migrated.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "description": {
+            "description": "An optional user-facing description.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "The secret value (max 64 KiB). Write-only — never echoed back.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value"
+        ],
+        "type": "object"
+      },
       "SnapshotReference": {
         "description": "Snapshot used to create a sandbox.",
         "properties": {
@@ -4694,6 +5968,26 @@
         ],
         "type": "string",
         "x-daytona-open-enum": true
+      },
+      "SshGatewayConfig": {
+        "description": "SSH connection settings.",
+        "properties": {
+          "host": {
+            "description": "SSH gateway host.",
+            "type": "string"
+          },
+          "port": {
+            "description": "SSH gateway port.",
+            "format": "int32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "host",
+          "port"
+        ],
+        "type": "object"
       },
       "UpdateSandboxLifecyclePolicyRequest": {
         "additionalProperties": false,

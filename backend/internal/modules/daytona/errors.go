@@ -32,9 +32,25 @@ var (
 	ErrCreateInProgress = errors.New("a create with this Idempotency-Key is still in progress")
 	// ErrCreateUncertain means Daytona did not confirm whether it created
 	// the sandbox.
-	ErrCreateUncertain = errors.New("Daytona did not confirm the sandbox. Retry with the same Idempotency-Key or check the list.")
-	// ErrDaytonaCredentials means Daytona refused the stored API key.
-	ErrDaytonaCredentials = errors.New("Daytona refused the stored API key")
+	ErrCreateUncertain = errors.New("Daytona did not confirm the sandbox. Check the list of sandboxes before creating it again.")
+	// ErrDaytonaCredentials means Daytona refused the API key.
+	ErrDaytonaCredentials = errors.New("Daytona refused the API key")
+	// ErrHostKeyMismatch means the SSH host key a server presents is not the
+	// one the administrator was shown.
+	ErrHostKeyMismatch = errors.New("the host key is not the one shown, review it again")
+	// ErrHostUnreachable means the SSH host key could not be read from the
+	// server.
+	ErrHostUnreachable = errors.New("the host key could not be read from the server")
+	// ErrModelKeyInUse means Daytona still refuses to delete a model key's
+	// secret because a sandbox uses it.
+	ErrModelKeyInUse = errors.New("a sandbox in Daytona still uses this key; delete that sandbox or detach the secret in Daytona, then try again")
+	// ErrSecretNameTaken means a Daytona secret with the name Remote would use
+	// exists and was not created by this installation, so Remote leaves it
+	// alone.
+	ErrSecretNameTaken = errors.New("a secret with Remote's name exists in this Daytona project but was not created by Remote; rename or delete it in Daytona")
+	// ErrRemoteStale means a sandbox's secrets changed while Remote was
+	// changing them.
+	ErrRemoteStale = errors.New("the sandbox's secrets changed meanwhile")
 	// ErrRemoteConflict means Daytona refused the request as conflicting.
 	ErrRemoteConflict = errors.New("Daytona reports a conflict")
 	// ErrRemoteBudget means Daytona's budget is spent or its account is suspended.

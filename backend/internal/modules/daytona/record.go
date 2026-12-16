@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 )
 
@@ -19,6 +20,10 @@ type State struct {
 	OwnerSalt []byte   `json:"ownerSalt"`
 	Limits    Limits   `json:"limits"`
 	Records   []Record `json:"records"`
+	// ModelKeys remembers the model keys given to Daytona, never the keys.
+	ModelKeys []ModelKey `json:"modelKeys"`
+	// HostKeys holds the SSH host keys of the gateways Daytona named.
+	HostKeys []HostKey `json:"hostKeys"`
 }
 
 // Record is the ledger entry of one sandbox. The ledger, not Daytona's
@@ -82,6 +87,95 @@ func (s State) Clone() State {
 		records[i] = record
 	}
 	s.Records = records
+	s.ModelKeys = append([]ModelKey{}, s.ModelKeys...)
+	s.HostKeys = append([]HostKey{}, s.HostKeys...)
+	return s
+}
+
+// ModelKeyInfos reports both providers' keys for the Daytona project in use,
+// anthropic first. Keys written to another project do not count.
+func (s State) ModelKeyInfos(projectID string) []ModelKeyInfo {
+	infos := make([]ModelKeyInfo, 0, len(Providers()))
+	for _, provider := range Providers() {
+		info := ModelKeyInfo{Provider: provider}
+		for _, key := range s.ModelKeys {
+			if key.Provider == provider && key.DaytonaProjectID == projectID && projectID != "" && !key.Unconfirmed {
+				info.KeySet, info.KeyHint, info.UpdatedAt = true, key.KeyHint, key.UpdatedAt
+			}
+		}
+		infos = append(infos, info)
+	}
+	return infos
+}
+
+// WithModelKey returns the state with key saved in place of any key of the
+// same provider and Daytona project. Keys of other projects are kept.
+func (s State) WithModelKey(key ModelKey) State {
+	s = s.WithoutModelKey(key.DaytonaProjectID, key.Provider)
+	s.ModelKeys = append(s.ModelKeys, key)
+	return s
+}
+
+// WithoutModelKey returns the state without the provider's key of the Daytona
+// project. Keys of other projects are kept.
+func (s State) WithoutModelKey(projectID, provider string) State {
+	kept := make([]ModelKey, 0, len(s.ModelKeys))
+	for _, key := range s.ModelKeys {
+		if key.Provider != provider || key.DaytonaProjectID != projectID {
+			kept = append(kept, key)
+		}
+	}
+	s.ModelKeys = kept
+	return s
+}
+
+// HostKeyInfos describes the host keys of the Daytona address in use. Keys
+// seen at another address do not count. The list is never nil.
+func (s State) HostKeyInfos(apiURL string) []HostKeyInfo {
+	infos := []HostKeyInfo{}
+	for _, key := range s.HostKeys {
+		if key.APIURL == apiURL {
+			infos = append(infos, key.Info())
+		}
+	}
+	return infos
+}
+
+// HostKey returns the host key of the gateway at host and port, for the
+// Daytona address, and whether there is one.
+func (s State) HostKey(apiURL, host string, port int) (HostKey, bool) {
+	for _, key := range s.HostKeys {
+		if key.APIURL == apiURL && key.Host == host && key.Port == port {
+			return key, true
+		}
+	}
+	return HostKey{}, false
+}
+
+// WithSeenHostKey returns the state with key recorded as the one the gateway
+// presented at time at, adding the gateway when it is new. A confirmed key is
+// never changed by it.
+func (s State) WithSeenHostKey(apiURL, host string, port int, key string, at int64) State {
+	s.HostKeys = slices.Clone(s.HostKeys)
+	for i := range s.HostKeys {
+		if s.HostKeys[i].APIURL == apiURL && s.HostKeys[i].Host == host && s.HostKeys[i].Port == port {
+			s.HostKeys[i].Seen, s.HostKeys[i].SeenAt = key, at
+			return s
+		}
+	}
+	s.HostKeys = append(s.HostKeys, HostKey{APIURL: apiURL, Host: host, Port: port, Seen: key, SeenAt: at})
+	return s
+}
+
+// WithConfirmedHostKey returns the state with the key the gateway presented
+// last confirmed at time at. A gateway that is not in the state is not added.
+func (s State) WithConfirmedHostKey(apiURL, host string, port int, at int64) State {
+	s.HostKeys = slices.Clone(s.HostKeys)
+	for i := range s.HostKeys {
+		if s.HostKeys[i].APIURL == apiURL && s.HostKeys[i].Host == host && s.HostKeys[i].Port == port {
+			s.HostKeys[i].Confirmed, s.HostKeys[i].ConfirmedAt = s.HostKeys[i].Seen, at
+		}
+	}
 	return s
 }
 

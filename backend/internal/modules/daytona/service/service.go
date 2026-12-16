@@ -28,6 +28,8 @@ type Service struct {
 	access      access
 	audit       auditor
 	connections *connections
+	modelKeys   *modelKeys
+	hostKeys    *hostKeys
 	creator     creator
 	reconciler  *reconciler
 	sandboxes   sandboxes
@@ -60,6 +62,19 @@ type Remote interface {
 	Pause(ctx context.Context, conn daytona.Connection, id string) error
 	Resume(ctx context.Context, conn daytona.Connection, id string) error
 	Delete(ctx context.Context, conn daytona.Connection, id string) error
+	SetSecret(ctx context.Context, conn daytona.Connection, secret daytona.RemoteSecret) error
+	DeleteSecret(ctx context.Context, conn daytona.Connection, name string) error
+	SecretDescription(ctx context.Context, conn daytona.Connection, name string) (description string, found bool, err error)
+	SandboxSecrets(ctx context.Context, conn daytona.Connection, id string) (daytona.SandboxSecrets, error)
+	SetSandboxSecrets(ctx context.Context, conn daytona.Connection, id string, attachments []daytona.SecretAttachment, etag string) error
+	SSHGateway(ctx context.Context, conn daytona.Connection) (host string, port int, err error)
+}
+
+// HostKeyReader reads the public SSH host key a server presents, as "type
+// base64", without logging in. The key of type prefer is asked for first when
+// prefer is not empty. The sshgateway integration implements it.
+type HostKeyReader interface {
+	HostKey(ctx context.Context, host, port, prefer string) (string, error)
 }
 
 // Authorizer is the only authorization capability the service needs.
@@ -88,6 +103,7 @@ type options struct {
 	authorizer Authorizer
 	recorder   coreaudit.Recorder
 	now        func() time.Time
+	hostKeys   HostKeyReader
 }
 
 var _ Store = (*storage.Store)(nil)
@@ -105,6 +121,12 @@ func WithAuthorizer(authorizer Authorizer) Option {
 // WithAudit supplies the audit log.
 func WithAudit(recorder coreaudit.Recorder) Option {
 	return func(o *options) { o.recorder = coreaudit.RecorderOrNop(recorder) }
+}
+
+// WithHostKeyReader supplies the reader of SSH host keys. Without one no host
+// key can be read, and none can be confirmed.
+func WithHostKeyReader(reader HostKeyReader) Option {
+	return func(o *options) { o.hostKeys = reader }
 }
 
 // WithClock replaces the clock, for tests.
@@ -141,12 +163,15 @@ func New(store Store, remote Remote, registrations Registrations, projects Proje
 	records := ledger{store: store, now: settings.now}
 	running := newFlights()
 	reconcile := newReconciler(store, remote, running, settings.now)
+	saved := &connections{store: store, remote: remote, now: settings.now}
 	return &Service{
 		store:       store,
 		remote:      remote,
 		access:      permissions,
 		audit:       auditor{recorder: settings.recorder},
-		connections: &connections{store: store, remote: remote, now: settings.now},
+		connections: saved,
+		modelKeys:   &modelKeys{store: store, remote: remote, connections: saved, now: settings.now},
+		hostKeys:    &hostKeys{store: store, remote: remote, reader: settings.hostKeys, now: settings.now},
 		creator: creator{
 			store: store, remote: remote, projects: projects, access: permissions,
 			ledger: records, flights: running, reconciler: reconcile,
@@ -193,6 +218,7 @@ func (s *Service) Connection(ctx context.Context, caller coreaccess.Caller) (day
 	if err := s.authorize(ctx, caller, coreaudit.ActionDaytonaConnectionView, connectionTarget(), daytona.PermissionConnectionManage); err != nil {
 		return daytona.ConnectionInfo{}, err
 	}
+	s.hostKeys.refreshIfDue(ctx)
 	return s.connections.info(ctx)
 }
 
@@ -204,18 +230,26 @@ func (s *Service) SaveConnection(ctx context.Context, caller coreaccess.Caller, 
 	}
 	info, err := s.connections.save(ctx, update)
 	s.audit.record(ctx, caller, coreaudit.ActionDaytonaConnectionUpdate, connectionTarget(), "", err)
+	if err == nil {
+		s.hostKeys.refresh(ctx)
+		if described, describeErr := s.connections.info(ctx); describeErr == nil {
+			info = described
+		}
+	}
 	return info, err
 }
 
-// DeleteConnection forgets the address and key. The identity, ledger, and
-// limits stay, and nothing is changed in Daytona.
-func (s *Service) DeleteConnection(ctx context.Context, caller coreaccess.Caller) error {
+// DeleteConnection tries to delete the model key secrets from Daytona, then
+// forgets the address and key whatever came of it. The secrets Daytona was not
+// confirmed to have deleted are named in the answer, and their records stay.
+// The identity, ledger, and limits stay.
+func (s *Service) DeleteConnection(ctx context.Context, caller coreaccess.Caller) (daytona.Disconnection, error) {
 	if err := s.authorize(ctx, caller, coreaudit.ActionDaytonaConnectionDelete, connectionTarget(), daytona.PermissionConnectionManage); err != nil {
-		return err
+		return daytona.Disconnection{}, err
 	}
-	err := s.connections.remove(ctx)
+	remaining, err := s.modelKeys.disconnect(ctx)
 	s.audit.record(ctx, caller, coreaudit.ActionDaytonaConnectionDelete, connectionTarget(), "", err)
-	return err
+	return daytona.Disconnection{RemainingSecrets: remaining}, err
 }
 
 // TestConnection checks the saved connection against Daytona. A failing
@@ -226,7 +260,48 @@ func (s *Service) TestConnection(ctx context.Context, caller coreaccess.Caller) 
 	}
 	result, failure := s.connections.test(ctx)
 	s.audit.record(ctx, caller, coreaudit.ActionDaytonaConnectionTest, connectionTarget(), "", failure)
+	s.hostKeys.refresh(ctx)
 	return result, nil
+}
+
+// SetModelKey gives Daytona the key of a model provider, as a secret that
+// Daytona sends only to that provider's host. Remote keeps the secret's name,
+// the key's last characters, and the time, and never the key. A key already
+// set is replaced.
+func (s *Service) SetModelKey(ctx context.Context, caller coreaccess.Caller, provider string, update daytona.ModelKeyUpdate) (daytona.ModelKeyInfo, error) {
+	target := modelKeyTarget(provider)
+	if err := s.authorize(ctx, caller, coreaudit.ActionDaytonaModelKeyUpdate, target, daytona.PermissionConnectionManage); err != nil {
+		return daytona.ModelKeyInfo{}, err
+	}
+	info, err := s.modelKeys.set(ctx, provider, update)
+	s.audit.record(ctx, caller, coreaudit.ActionDaytonaModelKeyUpdate, target, "", err)
+	return info, err
+}
+
+// DeleteModelKey deletes a provider's secret from Daytona and forgets it. It
+// asks Daytona even when Remote has no record, and forgets the record only
+// once Daytona has deleted the secret or says it is already gone.
+func (s *Service) DeleteModelKey(ctx context.Context, caller coreaccess.Caller, provider string) error {
+	target := modelKeyTarget(provider)
+	if err := s.authorize(ctx, caller, coreaudit.ActionDaytonaModelKeyDelete, target, daytona.PermissionConnectionManage); err != nil {
+		return err
+	}
+	err := s.modelKeys.remove(ctx, provider)
+	s.audit.record(ctx, caller, coreaudit.ActionDaytonaModelKeyDelete, target, "", err)
+	return err
+}
+
+// ConfirmHostKey confirms the SSH host key of a gateway Daytona named. The
+// key is read from the gateway again, and is confirmed only when its
+// fingerprint is the one the caller was shown.
+func (s *Service) ConfirmHostKey(ctx context.Context, caller coreaccess.Caller, request daytona.HostKeyConfirmation) (daytona.HostKeyInfo, error) {
+	target := hostKeyTarget(request.Host, request.Port)
+	if err := s.authorize(ctx, caller, coreaudit.ActionDaytonaSSHHostKeyConfirm, target, daytona.PermissionConnectionManage); err != nil {
+		return daytona.HostKeyInfo{}, err
+	}
+	info, err := s.hostKeys.confirm(ctx, request)
+	s.audit.record(ctx, caller, coreaudit.ActionDaytonaSSHHostKeyConfirm, target, "", err)
+	return info, err
 }
 
 // Status reports whether sandboxes are available and what the caller may do.

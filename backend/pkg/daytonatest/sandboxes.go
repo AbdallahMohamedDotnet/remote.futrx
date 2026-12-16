@@ -52,6 +52,8 @@ type sandbox struct {
 	persistent bool
 	lifecycle  map[string]any
 	indexed    bool
+	attached   []attachment
+	revision   int64
 }
 
 // idempotent is a create that was accepted under a key.
@@ -202,8 +204,14 @@ func (s *Server) createSandbox(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	attached, ok := s.attachments(req.Secrets, nil)
+	if !ok {
+		writeError(w, http.StatusBadRequest, "BAD_REQUEST", "the secrets are not valid")
+		return
+	}
 	sb := &sandbox{
-		id: newToken("sbx"), name: name, labels: copyLabels(req.Labels), image: image,
+		attached: attached,
+		id:       newToken("sbx"), name: name, labels: copyLabels(req.Labels), image: image,
 		cpu: valueOr(req.CPU, 1), memoryMiB: int64Or(req.MemoryMiB, 1024), diskMiB: int64Or(req.DiskMiB, 3072),
 		created: s.now(), persistent: req.Persistent != nil && *req.Persistent, lifecycle: req.LifecyclePolicy,
 		indexed: !s.stale,

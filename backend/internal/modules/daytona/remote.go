@@ -63,6 +63,34 @@ type Usage struct {
 	MaxSandboxes int `json:"maxSandboxes"`
 }
 
+// RemoteSecret is a project secret to write to Daytona. The value is a Secret,
+// so it can be printed or logged without leaking it. Daytona sends it only to
+// the allowed hosts.
+type RemoteSecret struct {
+	Name           string
+	Value          Secret
+	AllowedDomains []string
+	Description    string
+	// CreateOnly makes Daytona refuse the write, with ErrSecretNameTaken, when
+	// a secret of that name exists.
+	CreateOnly bool
+}
+
+// SecretAttachment is a project secret attached to a sandbox, and the
+// environment variable it is injected under. An empty Env keeps the variable
+// the secret already has.
+type SecretAttachment struct {
+	Name string
+	Env  string
+}
+
+// SandboxSecrets is what is attached to a sandbox, and the token that must
+// accompany the next change to it.
+type SandboxSecrets struct {
+	Attachments []SecretAttachment
+	ETag        string
+}
+
 // RemoteError is a failure of a Daytona call. It carries a fixed kind, one of
 // the module's sentinel errors, and the code Daytona gave when that code is
 // a plain identifier. It never carries Daytona's message, the address, or

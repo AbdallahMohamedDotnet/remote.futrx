@@ -282,7 +282,7 @@ Project metadata and workspaces are separate:
 | `oauth.json` | Google OAuth client ID and secret |
 | `smtp.json` | Provider-neutral SMTP configuration (host/port/TLS/auth, sender address); mode `0600` |
 | `daytona/connection.json` | Daytona address, API key, and project; mode `0600` in a `0700` folder; the key is never returned by the API |
-| `daytona/state.json` | Limits, installation identity, and the ledger of sandboxes Remote created and who owns them |
+| `daytona/state.json` | Limits, installation identity, the ledger of sandboxes Remote created and who owns them, the names and last characters of the model keys given to Daytona (never the keys), and the SSH host keys of Daytona's gateways |
 | `agent-api-keys.json` | Legacy singleton provider API keys; an API-key provider migrates its entry into a named account on first use; mode `0600` |
 | `agent-accounts.json` | Saved Claude/Codex subscription credentials and named API keys for other providers' models, such as MiniMax's, grouped by provider with an active/default account ID; mode `0600`; credentials are never returned by the API |
 | `session.key` | Random key used to sign platform sessions |

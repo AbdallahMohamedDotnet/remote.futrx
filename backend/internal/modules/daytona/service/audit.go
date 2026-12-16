@@ -3,6 +3,8 @@ package service
 import (
 	"context"
 	"errors"
+	"net"
+	"strconv"
 
 	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
@@ -39,6 +41,26 @@ func sandboxTarget(id, name string) coreaudit.Target {
 // connectionTarget names the connection in the audit log.
 func connectionTarget() coreaudit.Target {
 	return coreaudit.Target{Type: coreaudit.TargetDaytonaConnection}
+}
+
+// modelKeyTarget names a provider's model key in the audit log. A provider
+// Remote does not know is caller text of any length, so it is left out.
+func modelKeyTarget(provider string) coreaudit.Target {
+	if _, known := daytona.ProviderHost(provider); !known {
+		provider = ""
+	}
+	return coreaudit.Target{Type: coreaudit.TargetDaytonaModelKey, Name: provider}
+}
+
+// hostKeyTarget names a gateway's host key, as host:port, in the audit log. An
+// address that could not be one is caller text of any length, so it is left
+// out.
+func hostKeyTarget(host string, port int) coreaudit.Target {
+	name := ""
+	if daytona.ValidHost(host) && daytona.ValidPort(port) {
+		name = net.JoinHostPort(host, strconv.Itoa(port))
+	}
+	return coreaudit.Target{Type: coreaudit.TargetDaytonaHostKey, Name: name}
 }
 
 // denial reports whether err means the caller was refused or may not know the
@@ -81,6 +103,7 @@ func auditText(err error) string {
 		daytona.ErrCreateInProgress, daytona.ErrCreateUncertain, daytona.ErrDaytonaCredentials,
 		daytona.ErrRemoteConflict, daytona.ErrRemoteBudget, daytona.ErrRemoteRateLimit,
 		daytona.ErrRemoteRejected, daytona.ErrRemoteUnavailable, daytona.ErrRemoteUncertain,
+		daytona.ErrHostKeyMismatch, daytona.ErrHostUnreachable, daytona.ErrModelKeyInUse, daytona.ErrSecretNameTaken, daytona.ErrRemoteStale,
 	} {
 		if errors.Is(err, known) {
 			return err.Error()
