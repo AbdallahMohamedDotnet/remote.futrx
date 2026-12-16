@@ -1,3 +1,4 @@
+import { daytonaPathService } from "@/core/services/daytonaPathService.ts";
 import type {
   ProjectSettingsTab,
   SettingsTab,
@@ -25,6 +26,7 @@ const SETTINGS_TABS = new Set<SettingsTab>([
   "permissions",
   "audit",
   "email",
+  "daytona",
 ]);
 
 const PROJECT_SETTINGS_TABS = new Set<ProjectSettingsTab>([
@@ -34,6 +36,9 @@ const PROJECT_SETTINGS_TABS = new Set<ProjectSettingsTab>([
   "applications",
   "sharing",
 ]);
+
+// Daytona has its own pages under /settings/daytona; every other tab is one segment.
+const DAYTONA_AREA = /^\/settings\/daytona(?:\/|$)/;
 
 const CHAT_ID = /^[0-9a-f]{4,32}$/;
 
@@ -60,6 +65,8 @@ export function parseWorkspaceRoute(
   if (legacyChat && CHAT_ID.test(legacyChat)) return chatRoute(legacyChat);
   const chat = /^\/chats\/([^/]+)\/?$/.exec(pathname);
   if (chat) return chatRoute(CHAT_ID.test(chat[1]) ? chat[1] : null);
+  if (DAYTONA_AREA.test(pathname))
+    return { ...DEFAULTS, view: "settings", tab: "daytona" };
   const settings = /^\/settings(?:\/([^/]+))?\/?$/.exec(pathname);
   if (settings) {
     const requested = (settings[1] === "agents" ? "harnesses" : settings[1]) as
@@ -123,7 +130,10 @@ export interface ResolvedWorkspaceUrl {
 export function resolveWorkspaceUrl(url: string): ResolvedWorkspaceUrl {
   const { pathname, search } = new URL(url, "http://workspace.invalid");
   const route = parseWorkspaceRoute(pathname, search);
-  const canonicalPath = workspaceRoutePath(route);
+  const canonicalPath =
+    route.view === "settings" && route.tab === "daytona"
+      ? (daytonaPathService.canonical(pathname) ?? settingsPath("daytona"))
+      : workspaceRoutePath(route);
   const routedPath =
     pathname.startsWith("/chats/") ||
     pathname === "/settings" ||

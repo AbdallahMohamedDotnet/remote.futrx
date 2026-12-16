@@ -40,6 +40,19 @@ export const API_ROUTES = {
     export: (query: string) =>
       `/api/admin/audit/export${query ? `?${query}` : ""}`,
   },
+  daytona: {
+    status: "/api/daytona/status",
+    connection: "/api/daytona/connection",
+    connectionTest: "/api/daytona/connection/test",
+    limits: "/api/daytona/limits",
+    sandboxes: (query: string) =>
+      `/api/daytona/sandboxes${query ? `?${query}` : ""}`,
+    sandbox: (id: string) => `/api/daytona/sandboxes/${encodeURIComponent(id)}`,
+    sandboxAction: (id: string, action: string) =>
+      `/api/daytona/sandboxes/${encodeURIComponent(id)}/${action}`,
+    images: "/api/daytona/images",
+    usage: "/api/daytona/usage",
+  },
   email: {
     settings: "/api/admin/email",
     test: "/api/admin/email/test",

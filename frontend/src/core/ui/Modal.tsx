@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { useDialogFocus } from "@/core/hooks/useDialogFocus.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { CloseButton } from "@/core/ui/CloseButton.tsx";
 
@@ -43,6 +44,7 @@ export function Modal({
     if (!busy) onClose();
   };
   useDismissShortcut(close, { enabled: open });
+  const focus = useDialogFocus(open);
 
   if (!open) return null;
 
@@ -55,10 +57,13 @@ export function Modal({
         onClick={close}
       />
       <div
+        ref={focus.dialog}
+        tabIndex={-1}
+        onKeyDown={focus.onKeyDown}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        class={`theme-menu-surface modal-card-pop relative w-full ${WIDTHS[width]} max-h-full overflow-y-auto overflow-x-hidden rounded-[14px] border border-line bg-ink-800 text-ink-50 shadow-[0_24px_64px_rgba(0,0,0,.6)]`}
+        class={`theme-menu-surface modal-card-pop relative outline-none w-full ${WIDTHS[width]} max-h-full overflow-y-auto overflow-x-hidden rounded-[14px] border border-line bg-ink-800 text-ink-50 shadow-[0_24px_64px_rgba(0,0,0,.6)]`}
       >
         <div class="flex items-start justify-between gap-4 px-5 pb-3.5 pt-[18px]">
           <div class="flex flex-col gap-[3px]">

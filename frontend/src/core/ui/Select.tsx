@@ -34,6 +34,8 @@ export function Select({
   groups,
   onChange,
   ariaLabel,
+  id,
+  describedBy,
   title,
   class: className = "",
   wrapperClass = "w-full",
@@ -45,6 +47,9 @@ export function Select({
   groups?: readonly SelectGroup[];
   onChange: (value: string) => void;
   ariaLabel: string;
+  /** Set on the trigger, so a label or a message can point at it. */
+  id?: string;
+  describedBy?: string;
   title?: string;
   class?: string;
   wrapperClass?: string;
@@ -196,9 +201,11 @@ export function Select({
     >
       <button
         ref={triggerRef}
+        id={id}
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-describedby={describedBy}
         aria-expanded={open}
         aria-controls={listboxId}
         aria-haspopup="listbox"

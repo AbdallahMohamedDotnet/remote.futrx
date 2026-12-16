@@ -3,6 +3,7 @@ import { useLayoutEffect } from "preact/hooks";
 import { Router } from "preact-iso";
 import type { SettingsTab } from "@/core/models/routes.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
+import { useDaytonaAvailability } from "@/modules/daytona/hooks/useDaytonaStatus.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
 import { SettingsShell } from "@/core/ui/SettingsShell.tsx";
 import { GLOBAL_SETTINGS_TABS } from "./tabs.ts";
@@ -14,7 +15,14 @@ const groups: Array<{ label: string; sections: SettingsTab[] }> = [
   },
   {
     label: "Administration",
-    sections: ["harnesses", "usage", "users", "permissions", "audit"],
+    sections: [
+      "harnesses",
+      "daytona",
+      "usage",
+      "users",
+      "permissions",
+      "audit",
+    ],
   },
   { label: "Server", sections: ["applications", "email", "updates", "info"] },
 ];
@@ -23,11 +31,15 @@ export function GlobalSettingsLayout({ children }: { children?: VNode[] }) {
   const { auth } = useAuthContext();
   const workspace = useWorkspaceContext();
   const activeTab = workspace.ui.settingsTab;
+  const daytona = useDaytonaAvailability(activeTab === "daytona");
   const hiddenFromUser =
-    !auth.isAdmin &&
-    GLOBAL_SETTINGS_TABS.some((tab) => tab.id === activeTab && tab.adminOnly);
+    daytona.redirect ||
+    (!auth.isAdmin &&
+      GLOBAL_SETTINGS_TABS.some(
+        (tab) => tab.id === activeTab && tab.adminOnly,
+      ));
 
-  // A non-admin who opens an admin-only tab by URL lands on the first tab.
+  // Someone who opens a tab they may not see by URL lands on the first tab.
   useLayoutEffect(() => {
     if (hiddenFromUser) workspace.showSettings(GLOBAL_SETTINGS_TABS[0].id);
   }, [hiddenFromUser, workspace.showSettings]);
@@ -36,7 +48,10 @@ export function GlobalSettingsLayout({ children }: { children?: VNode[] }) {
     label,
     items: sections.flatMap((id) =>
       GLOBAL_SETTINGS_TABS.filter(
-        (tab) => tab.id === id && (auth.isAdmin || !tab.adminOnly),
+        (tab) =>
+          tab.id === id &&
+          (auth.isAdmin || !tab.adminOnly) &&
+          (id !== "daytona" || daytona.showEntry),
       ),
     ),
   }));

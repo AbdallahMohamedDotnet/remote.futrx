@@ -251,6 +251,34 @@ The page reports:
 
 Choose **Refresh** for a new point-in-time sample. These readings are operational observations, not performance guarantees.
 
+## Daytona sandboxes
+
+**Daytona** appears in Settings for people who may manage the connection, and for anyone holding another Daytona right once it is connected. It runs cloud sandboxes in a Daytona project instead of on this server.
+
+### Connect and turn on
+
+1. Open **Daytona → Connection** and enter the Daytona API address and an API key, then choose **Connect**. Remote checks the key before saving it. The key is never shown again; only its last four characters are.
+2. Changing the address of a saved connection needs the key again. **Test connection** checks the saved connection and lists any permissions the key is missing.
+3. Daytona stays off after connecting. Set the **Limits** first, then use the **Daytona** switch.
+
+**Disconnect** removes the saved key. Sandboxes keep existing in Daytona and may keep costing money, and Remote can no longer show or stop them.
+
+### Limits
+
+Limits cap sandboxes per user and in total, and CPU, memory, disk and idle time for each sandbox. **Allowed images** lists one image per line. An empty list means every image in the Daytona project is allowed; once it names images, people must pick one of them. **Block outbound network access** limits sandboxes to the allowed domains and CIDR ranges you list. Turning the block off clears those lists when you save.
+
+### Create and manage sandboxes
+
+**New sandbox** asks for a name, optionally an image, CPU, memory, disk, idle minutes and a project. Names use letters, digits and dashes. If Daytona does not confirm a request, Remote warns that the sandbox may exist; choose **Try again** to finish the same request without creating a second one.
+
+The **Sandboxes** list shows your sandboxes, or everyone's with **All** if you may view them. A sandbox page shows its facts and offers only the actions the server allows: start, resume, pause, stop and delete. Deleting asks you to type the sandbox name and permanently loses its files; a linked chat keeps its history.
+
+States: *Running*, *Queued*, *Creating* and *Starting* (changing), *Pausing*, *Paused*, *Stopping*, *Stopped*, *Deleting*, *Error*. Changing states refresh every few seconds. **Images** and **Usage** show the project's images and its sandbox count and spending.
+
+### When Daytona is off
+
+Turning the switch off keeps viewing, stopping, pausing and deleting available. Creating, starting and resuming sandboxes, and running chats in Daytona, are blocked until it is turned on again.
+
 ## Sign out
 
 Use the sign-out control in the account footer. This clears the platform session cookie from the browser. It does not disconnect host-wide agent-provider accounts.

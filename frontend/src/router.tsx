@@ -55,6 +55,29 @@ const InfoSettingsPage = lazy(() =>
 const EmailSettingsPage = lazy(() =>
   import("@/pages/settings/email.tsx").then((m) => m.EmailSettingsPage),
 );
+const DaytonaSandboxesPage = lazy(() =>
+  import("@/pages/settings/daytona/sandboxes.tsx").then(
+    (m) => m.DaytonaSandboxesPage,
+  ),
+);
+const DaytonaSandboxPage = lazy(() =>
+  import("@/pages/settings/daytona/sandbox.tsx").then(
+    (m) => m.DaytonaSandboxPage,
+  ),
+);
+const DaytonaImagesPage = lazy(() =>
+  import("@/pages/settings/daytona/images.tsx").then(
+    (m) => m.DaytonaImagesPage,
+  ),
+);
+const DaytonaUsagePage = lazy(() =>
+  import("@/pages/settings/daytona/usage.tsx").then((m) => m.DaytonaUsagePage),
+);
+const DaytonaConnectionPage = lazy(() =>
+  import("@/pages/settings/daytona/connection.tsx").then(
+    (m) => m.DaytonaConnectionPage,
+  ),
+);
 
 const ProjectSettingsRoute = lazy(() =>
   import("@/modules/projects/state/memory/ProjectSettingsRoute.tsx").then(
@@ -100,6 +123,11 @@ const PAGES = [
   UpdatesSettingsPage,
   InfoSettingsPage,
   EmailSettingsPage,
+  DaytonaSandboxesPage,
+  DaytonaSandboxPage,
+  DaytonaImagesPage,
+  DaytonaUsagePage,
+  DaytonaConnectionPage,
   ProjectSettingsRoute,
   ProjectInfoPage,
   ProjectGeneralPage,
@@ -129,6 +157,14 @@ export function AppRouter() {
         <Route path="/updates" component={UpdatesSettingsPage} />
         <Route path="/info" component={InfoSettingsPage} />
         <Route path="/email" component={EmailSettingsPage} />
+        <Route path="/daytona" component={DaytonaSandboxesPage} />
+        <Route
+          path="/daytona/sandboxes/:sandboxId"
+          component={DaytonaSandboxPage}
+        />
+        <Route path="/daytona/images" component={DaytonaImagesPage} />
+        <Route path="/daytona/usage" component={DaytonaUsagePage} />
+        <Route path="/daytona/connection" component={DaytonaConnectionPage} />
       </Route>
 
       <Route

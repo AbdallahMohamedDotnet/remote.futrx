@@ -3,6 +3,7 @@ export const DEFAULT_PERMISSION_CATEGORY = "general";
 /** Branch ids whose name reads better than the raw key segment. */
 export const PERMISSION_BRANCH_LABELS: Record<string, string> = {
   app: "Applications",
+  daytona: "Daytona sandboxes",
 };
 
 /** Keys under this prefix come from installed applications and can outlive them. */

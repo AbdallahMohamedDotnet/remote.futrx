@@ -228,3 +228,42 @@ test("removing one inert rule keeps the other inert rules", () => {
     [{ permission: "app.b.project-use", effect: "allow" }],
   );
 });
+
+test("daytona permissions group by resource under one labelled branch", () => {
+  const keys = [
+    "daytona.connection.manage",
+    "daytona.sandboxes.view",
+    "daytona.sandboxes.manage",
+    "daytona.sandboxes.create",
+    "daytona.images.manage",
+    "daytona.usage.view",
+    "daytona.chats.run",
+  ];
+  const branches = permissionBranchService.buildBranches(
+    keys.map((key) => def(key, true)),
+    [],
+    [],
+    false,
+  );
+  assert.deepEqual(
+    branches.map((branch) => branch.id),
+    ["daytona"],
+  );
+  assert.equal(
+    permissionBranchService.branchLabel("daytona"),
+    "Daytona sandboxes",
+  );
+  assert.deepEqual(
+    branches[0].categories.map((category) => [
+      category.name,
+      category.entries.map((entry) => entry.action),
+    ]),
+    [
+      ["connection", ["manage"]],
+      ["sandboxes", ["view", "manage", "create"]],
+      ["images", ["manage"]],
+      ["usage", ["view"]],
+      ["chats", ["run"]],
+    ],
+  );
+});

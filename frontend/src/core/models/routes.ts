@@ -12,7 +12,8 @@ export type SettingsTab =
   | "usage"
   | "permissions"
   | "audit"
-  | "email";
+  | "email"
+  | "daytona";
 
 export type ProjectSettingsTab =
   "info" | "general" | "secrets" | "applications" | "sharing";

@@ -160,3 +160,35 @@ test("project settings URLs select the project and tab, defaulting to Info", () 
     "/projects/p1/settings/general",
   );
 });
+
+test("Daytona pages keep their subpaths and unknown ones return to the list", () => {
+  const route = parseWorkspaceRoute("/settings/daytona/sandboxes/sb-1");
+  assert.deepEqual(route, {
+    view: "settings",
+    chatId: null,
+    tab: "daytona",
+    projectId: null,
+    projectTab: "info",
+  });
+  for (const url of [
+    "/settings/daytona",
+    "/settings/daytona/images",
+    "/settings/daytona/usage?x=1",
+    "/settings/daytona/connection",
+    "/settings/daytona/sandboxes/sb-1",
+  ])
+    assert.equal(resolveWorkspaceUrl(url).canonicalUrl, null, url);
+  for (const url of [
+    "/settings/daytona/",
+    "/settings/daytona/nope",
+    "/settings/daytona/sandboxes",
+    "/settings/daytona/sandboxes/a%2Fb",
+    "/settings/daytona/sandboxes/%E0%A4%A",
+  ])
+    assert.equal(
+      resolveWorkspaceUrl(url).canonicalUrl,
+      "/settings/daytona",
+      url,
+    );
+  assert.equal(resolveWorkspaceUrl("/settings/audit/extra").canonicalUrl, "/");
+});

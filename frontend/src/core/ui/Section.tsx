@@ -8,6 +8,7 @@ export function Section({
   Icon,
   loading,
   action,
+  wrapAction = false,
   compact = false,
   padded = false,
   children,
@@ -17,6 +18,8 @@ export function Section({
   Icon?: ComponentType<{ class?: string }>;
   loading?: boolean;
   action?: ComponentChildren;
+  /** On narrow screens the action wraps under the title instead of squeezing it. */
+  wrapAction?: boolean;
   /** The small, tinted style for dense stacks of boxes. */
   compact?: boolean;
   /** Space and pad the children; otherwise they sit flush with the border. */
@@ -39,10 +42,10 @@ export function Section({
   return (
     <section class="rounded-card border border-line bg-surface overflow-hidden">
       <header
-        class={`px-4 py-3 flex ${children ? "border-b border-line" : ""} ${description ? "items-start gap-3" : "items-center gap-2"}`}
+        class={`px-4 py-3 flex ${children ? "border-b border-line" : ""} ${wrapAction ? "flex-wrap" : ""} ${description ? "items-start gap-3" : "items-center gap-2"}`}
       >
         {Icon && <Icon class="w-4 h-4 text-ink-300" />}
-        <div class="flex-1 min-w-0">
+        <div class={`flex-1 min-w-0 ${wrapAction ? "basis-56" : ""}`}>
           <h2
             class={`${description ? "text-[14.5px]" : "text-[14px]"} font-semibold text-ink-50`}
           >
