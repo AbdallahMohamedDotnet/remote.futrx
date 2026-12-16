@@ -19,6 +19,7 @@ import (
 	"time"
 
 	harnessruntime "github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/runtime"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/sshexec"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/integration/tiktoken"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
@@ -86,6 +87,12 @@ type turn struct {
 	spec    adapter.LaunchSpec
 	login   adapter.Login
 	tempDir string
+	// remote is the connection to the remote machine the turn runs on, or
+	// nil when it runs on the host or in a project container.
+	remote *sshexec.Runner
+	// remoteHome is the user home on that machine, which bounds the assets
+	// a run may place there.
+	remoteHome string
 }
 
 var (
@@ -175,6 +182,9 @@ func (p *provider) Run(ctx context.Context, req service.RunRequest, emit func(se
 	}
 	defer granted.release()
 	t := &turn{scope: scope, req: req, emit: harnessruntime.EmitForAccount(emit, granted.accountID), grant: granted}
+	// Deferred first, so it runs last: removing the temporary folder still
+	// needs the connection.
+	defer t.closeRemote()
 	defer t.removeTempDir(ctx)
 	if err := p.prepare(ctx, t); err != nil {
 		return err
@@ -243,7 +253,7 @@ func (p *provider) Capabilities(ctx context.Context, req service.CapabilityReque
 		machine = hostMachine(p.manifest, p.method, p.host, p.host.Home)
 	} else {
 		target := harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
-			ContainerName: req.ContainerName, PrefixEnvironment: p.containerPrefix(containerHome(p.manifest), false),
+			ContainerName: req.ContainerName, PrefixEnvironment: p.containerPrefix(containerUserHome, containerHome(p.manifest), false),
 		}}
 		machine = p.machine(target, p.binary, containerHome(p.manifest), service.ProjectWorkspacePath)
 	}
@@ -592,6 +602,11 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 		}
 	}
 	t.login = adapter.Login{Method: at.Method, AccountID: at.AccountID, Machine: p.machine(t.target, t.binary, at.Home, at.WorkDir), Keys: t.grant.keys}
+	if t.target.Remote != nil {
+		// The key never leaves this server, not even to the adapter's code
+		// that runs on the machine.
+		t.login.Keys = nil
+	}
 	if req.ExportsContext() {
 		return nil
 	}
@@ -621,13 +636,18 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 	}
 	if len(assets) > 0 {
 		switch {
+		case t.target.Remote != nil:
+			if err := writeRemoteAssets(ctx, t.target, t.remoteHome, assets); err != nil {
+				return err
+			}
 		case t.target.Container == nil:
 			return ErrAssetsNeedProject
 		case p.assets == nil:
 			return ErrAssetsUnavailable
-		}
-		if err := p.assets.Ensure(ctx, t.target.Container.ContainerName, assets); err != nil {
-			return err
+		default:
+			if err := p.assets.Ensure(ctx, t.target.Container.ContainerName, assets); err != nil {
+				return err
+			}
 		}
 	}
 	if t.target.Container != nil {
@@ -649,9 +669,15 @@ func (p *provider) prepare(ctx context.Context, t *turn) error {
 // giveKeys puts the keys t was granted, with the method's fixed variables,
 // in the environment of t's commands: the run's own, and its Machine's. In
 // a project container they travel with the run's environment, which is not
-// kept in the container.
+// kept in the container. A remote machine gets only the fixed variables: it
+// already holds a placeholder for each key, and the key itself never leaves
+// this server.
 func (p *provider) giveKeys(t *turn) {
 	environment := keyEnvironment(p.method, t.grant.keys)
+	if t.target.Remote != nil {
+		t.target.Env = append(t.target.Env, fixedKeyEnvironment(p.method, t.grant.keys)...)
+		return
+	}
 	if len(environment) == 0 {
 		return
 	}
@@ -684,9 +710,12 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 	if err != nil {
 		return err
 	}
+	if prepared.Remote != nil {
+		return p.prepareRemote(t, at, prepared)
+	}
 	t.target = harnessruntime.Target{Container: &harnessruntime.ContainerCommandSpec{
 		ContainerName:      prepared.ContainerName,
-		PrefixEnvironment:  p.containerPrefix(home, t.home != nil),
+		PrefixEnvironment:  p.containerPrefix(containerUserHome, home, t.home != nil),
 		Secrets:            prepared.Secrets,
 		ExcludedSecrets:    reservedVariables(p.manifest, p.method),
 		RuntimeEnvironment: t.req.RuntimeEnv,
@@ -706,6 +735,46 @@ func (p *provider) prepareProject(ctx context.Context, t *turn, at *adapter.Laun
 	t.binary = p.binary
 	at.Scope, at.WorkDir, at.Home = adapter.ScopeProject, service.ProjectWorkspacePath, home
 	return nil
+}
+
+// prepareRemote targets the CLI on the remote machine prepared describes,
+// over SSH, in its workspace and the CLI home under its user home. Only an
+// api-key login may run there, and the login never leaves this server: a
+// subscription login, or a saved account, is refused before any connection,
+// as is a project that names both a container and a machine. The
+// connection is kept on t and closed when the turn ends.
+func (p *provider) prepareRemote(t *turn, at *adapter.LaunchContext, prepared service.PreparedProject) error {
+	if prepared.ContainerName != "" {
+		return ErrRemoteAmbiguous
+	}
+	if p.method.Kind != adapter.AuthAPIKey || t.grant.account != nil {
+		return ErrRemoteNeedsAPIKey
+	}
+	host := prepared.Remote
+	driver, err := sshexec.Open(*host)
+	if err != nil {
+		return fmt.Errorf("connect to the remote machine: %w", err)
+	}
+	t.remote = driver
+	t.remoteHome = host.UserHome
+	home := path.Join(host.UserHome, p.manifest.Home.Dir)
+	t.target = harnessruntime.Target{Remote: driver, Dir: host.Workspace, Env: harnessruntime.ContainerCommandSpec{
+		PrefixEnvironment:  p.containerPrefix(host.UserHome, home, false),
+		Secrets:            prepared.Secrets,
+		ExcludedSecrets:    reservedVariables(p.manifest, p.method),
+		RuntimeEnvironment: t.req.RuntimeEnv,
+	}.Environment()}
+	t.binary = p.binary
+	at.Scope, at.WorkDir, at.Home = adapter.ScopeProject, host.Workspace, home
+	return nil
+}
+
+// closeRemote closes the turn's connection to its remote machine, if it has
+// one, which removes the files the connection kept on this server.
+func (t *turn) closeRemote() {
+	if t.remote != nil {
+		_ = t.remote.Close()
+	}
 }
 
 // prepareHost targets the CLI on the host, in the request's folder, in the
@@ -868,6 +937,10 @@ func (p *provider) export(ctx context.Context, t *turn) error {
 // service capture the host login. Copies run one at a time; failures are
 // logged.
 func (p *provider) copyBack(t *turn) {
+	// A remote machine never held a login to copy back.
+	if t.target.Remote != nil {
+		return
+	}
 	// An access-only turn has no renewal to sync, even if the workspace
 	// changed its credential file while the CLI was running.
 	if t.grant.account != nil && t.grant.account.AccessOnly {
@@ -928,13 +1001,14 @@ func (p *provider) machine(target harnessruntime.Target, binary, home, workDir s
 	return machine
 }
 
-// containerPrefix returns the variables every container command in the CLI
-// home home starts with: HOME, which is the user home holding an isolated
+// containerPrefix returns the variables every command in the CLI home home
+// starts with, in a project container or on a remote machine whose user
+// home is userHome: HOME, which is the user home holding an isolated
 // home of a CLI found through HOME (Home.ViaHOME); the home variable,
 // unless the CLI keeps files beside its home and home is the default one;
 // and the sign-in method's credential variables.
-func (p *provider) containerPrefix(home string, isolated bool) []string {
-	prefix := []string{"HOME=" + containerUserHome}
+func (p *provider) containerPrefix(userHome, home string, isolated bool) []string {
+	prefix := []string{"HOME=" + userHome}
 	if p.manifest.Home.ViaHOME && isolated {
 		prefix = []string{"HOME=" + userHomeOf(p.manifest, home, path.Dir)}
 	}
@@ -953,7 +1027,7 @@ func (p *provider) containerPrefix(home string, isolated bool) []string {
 // writeTempFiles creates dir, readable only by its owner, on target and
 // writes files into it.
 func writeTempFiles(ctx context.Context, target harnessruntime.Target, dir string, files []adapter.TempFile) error {
-	if target.Container == nil {
+	if target.OnHost() {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}
@@ -996,6 +1070,9 @@ func (t *turn) removeTempDir(ctx context.Context) {
 // Merge with the live home's own settings. No workspace file is written
 // back to the host or offered to the vault.
 func (p *provider) updateAccess(ctx context.Context, t *turn, previous, next auth.RunCredential) error {
+	if t.target.Remote != nil {
+		return ErrRemoteAccessUpdate
+	}
 	ctx, cancel := context.WithTimeout(ctx, p.syncTimeout)
 	defer cancel()
 	before, err := p.store.keeper.WriteLogin(p.method.ID, nil, previous.Credential)

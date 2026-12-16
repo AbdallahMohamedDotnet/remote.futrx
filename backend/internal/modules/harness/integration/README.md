@@ -18,7 +18,23 @@ and errors) stays in its folder here.
 | [`builtin/`](builtin/) | The CLIs compiled into Remote, in order, and the catalog built from them |
 | [`runtime/`](runtime/) | The process and container command mechanics the bridge uses: `Target`, container commands, `Converse`, and account home scopes |
 | [`runner/`](runner/) | Runs a CLI through its `service/adapter` contract: `NewFactory`, the bridge to a `module.Factory`; a `Session` per process; and a `Machine` for work outside a run. Antigravity, Claude, and Kimi run through it |
+| [`sshexec/`](sshexec/) | The remote target: runs one command on another machine through the system `ssh` client, with a leash connection that stops the remote command when the local one is stopped |
 | [`process/`](process/) | Starts the CLIs' login commands on the host, on a pseudo-terminal when needed |
+
+## Remote target
+
+A `runtime.Target` with `Remote` set sends its commands to a machine other than
+this server instead of the host or a project container; `sshexec.Open` builds
+the `RemoteRunner` from a `service.RemoteHost` and `provider.Run` closes it when the
+turn ends. Each command uses two ssh connections: the main one carries stdin and
+stdout unframed, and a leash carries the command, its environment, heartbeats, and
+signals. When the leash ends or goes silent for 45 seconds the remote side stops the
+whole command, so stopping the local process is enough. The command and its
+environment travel in a private file read and removed on the remote side, never in
+a command line; ssh runs with a generated private configuration that pins the host
+keys. Only an API-key login may run there, and the key itself is never sent: the
+machine holds a placeholder. A project's `RemoteHostResolver` (optional,
+`BuildDependencies.RemoteHosts`) decides which machine a run uses.
 
 ## How a harness works
 

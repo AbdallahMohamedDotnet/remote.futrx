@@ -31,29 +31,34 @@ func BuildContainerCommand(ctx context.Context, spec ContainerCommandSpec) *exec
 		workingDirectory = service.ProjectWorkspacePath
 	}
 	args := []string{"exec", "--cwd", workingDirectory}
-	for _, entry := range spec.PrefixEnvironment {
-		args = append(args, "--env", entry)
-	}
-	excluded := make(map[string]struct{}, len(spec.ExcludedSecrets))
-	for _, key := range spec.ExcludedSecrets {
-		excluded[key] = struct{}{}
-	}
-	for _, secret := range spec.Secrets {
-		if _, skip := excluded[secret.Key]; skip {
-			continue
-		}
-		if _, backendIssued := spec.RuntimeEnvironment[secret.Key]; backendIssued {
-			continue
-		}
-		args = append(args, "--env", secret.Key+"="+secret.Value)
-	}
-	for _, entry := range spec.SuffixEnvironment {
-		args = append(args, "--env", entry)
-	}
-	for _, entry := range service.RuntimeEnvironment(spec.RuntimeEnvironment) {
+	for _, entry := range spec.Environment() {
 		args = append(args, "--env", entry)
 	}
 	args = append(args, spec.ContainerName, "--", spec.Binary)
 	args = append(args, spec.Arguments...)
 	return exec.CommandContext(ctx, "lxc", args...)
+}
+
+// Environment returns the variables a command of spec starts with, in order
+// of precedence from lowest to highest: the prefix, the project's secrets
+// except the excluded ones and those the runtime environment sets, the
+// suffix, and the runtime environment. A later entry of a name overrides an
+// earlier one.
+func (s ContainerCommandSpec) Environment() []string {
+	entries := append([]string(nil), s.PrefixEnvironment...)
+	excluded := make(map[string]struct{}, len(s.ExcludedSecrets))
+	for _, key := range s.ExcludedSecrets {
+		excluded[key] = struct{}{}
+	}
+	for _, secret := range s.Secrets {
+		if _, skip := excluded[secret.Key]; skip {
+			continue
+		}
+		if _, backendIssued := s.RuntimeEnvironment[secret.Key]; backendIssued {
+			continue
+		}
+		entries = append(entries, secret.Key+"="+secret.Value)
+	}
+	entries = append(entries, s.SuffixEnvironment...)
+	return append(entries, service.RuntimeEnvironment(s.RuntimeEnvironment)...)
 }

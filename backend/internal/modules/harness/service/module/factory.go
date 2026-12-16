@@ -98,6 +98,10 @@ type BuildDependencies struct {
 	CredentialSyncTimeout time.Duration
 	// Launcher runs the providers' login commands.
 	Launcher auth.Launcher
+	// RemoteHosts, when set, may send a project's conversation to a machine
+	// other than the project's container. It is optional; without it every
+	// project run uses the project's container.
+	RemoteHosts service.RemoteHostResolver
 }
 
 // Dependencies are the already-projected collaborators exposed to one
@@ -243,6 +247,7 @@ func (f Factory) buildComponents(deps BuildDependencies) (Components, error) {
 				CredentialErrorOperation: f.projectPreparation.CredentialErrorOperation,
 				BeforeCredentials:        f.projectPreparation.BeforeCredentials,
 				SkillLinksRequired:       f.projectPreparation.SkillLinksRequired,
+				RemoteHosts:              deps.RemoteHosts,
 			},
 		)
 	}

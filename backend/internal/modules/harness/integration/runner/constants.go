@@ -129,3 +129,17 @@ tmp=$(mktemp "$1.XXXXXX")
 trap 'rm -f -- "$tmp"' EXIT
 cat > "$tmp"
 mv -fT -- "$tmp" "$1"`
+
+// writeAssetScript makes the asset's folders, writes the content it reads on
+// stdin to a temporary file beside the asset, sets its mode, and renames it
+// into place. Its arguments are the folder, the folder's mode, the asset's
+// path, and its mode; none of them is part of the script text.
+const writeAssetScript = `umask 077
+dir=$1; dirmode=$2; file=$3; mode=$4
+if [ -n "$dir" ] && [ ! -d "$dir" ]; then mkdir -p -m "$dirmode" -- "$dir" || exit 1; fi
+parent=$(dirname -- "$file")
+[ -d "$parent" ] || mkdir -p -- "$parent" || exit 1
+tmp=$(mktemp "$parent/.asset-XXXXXX") || exit 1
+if cat >"$tmp" && chmod "$mode" "$tmp" && mv -f -- "$tmp" "$file"; then exit 0; fi
+rm -f -- "$tmp"
+exit 1`

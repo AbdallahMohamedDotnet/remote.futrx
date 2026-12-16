@@ -64,3 +64,21 @@ var ErrNoAPIKey = errors.New("no API key")
 // that is neither a credential file nor a file directly inside the
 // credential folder.
 var ErrForeignLoginFile = errors.New("the login names a file outside the credentials")
+
+// ErrRemoteNeedsAPIKey means a run on a remote machine was granted a
+// subscription login or a saved account. Only an API key may run there, and
+// a login never leaves this server.
+var ErrRemoteNeedsAPIKey = errors.New("a remote machine runs only with an API key; a subscription login never leaves this server")
+
+// ErrRemoteAssets means a launch asset for a remote machine names a path,
+// folder, or mode that is not a clean one inside the machine's user home, or
+// could not be written there.
+var ErrRemoteAssets = errors.New("a launch asset cannot be placed on the remote machine: it must be a clean path inside the user's home")
+
+// ErrRemoteAmbiguous means a prepared project named both a container and a
+// remote machine, so there is no single place to run.
+var ErrRemoteAmbiguous = errors.New("the project names both a container and a remote machine")
+
+// ErrRemoteAccessUpdate means a saved account's login was to be updated on a
+// remote machine, which never holds one.
+var ErrRemoteAccessUpdate = errors.New("a remote machine holds no login to update")

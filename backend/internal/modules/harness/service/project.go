@@ -57,6 +57,9 @@ type PreparedProject struct {
 	ID            ProjectID
 	ContainerName string
 	Secrets       []ProjectSecret
+	// Remote is set when the project's command runs outside this server;
+	// ContainerName is then empty.
+	Remote *RemoteHost
 }
 
 // ProjectPreparer owns the shared project lifecycle and provisioning workflow.

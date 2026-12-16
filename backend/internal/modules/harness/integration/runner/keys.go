@@ -59,3 +59,12 @@ func keyEnvironment(method adapter.SignInMethod, keys map[string]string) []strin
 	}
 	return environment
 }
+
+// fixedKeyEnvironment returns the variables of method that do not hold a
+// key, when a run has keys: the ones a run receives without the key values.
+func fixedKeyEnvironment(method adapter.SignInMethod, keys map[string]string) []string {
+	if len(keys) == 0 {
+		return nil
+	}
+	return append([]string(nil), method.Key.Env...)
+}

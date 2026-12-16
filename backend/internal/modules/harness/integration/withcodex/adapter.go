@@ -65,7 +65,7 @@ func (a Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.Laun
 	if at.Scope != adapter.ScopeProject {
 		return adapter.LaunchSpec{}, ErrProjectRequired
 	}
-	args, err := codex.LaunchArgs(a.vendor.configArgs(a.vendor.model(run.Request.Model)), run)
+	args, err := codex.LaunchArgs(a.vendor.configArgs(a.vendor.model(run.Request.Model), at.Home), run)
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
@@ -107,13 +107,17 @@ func (a Adapter) Capabilities(_ context.Context, login adapter.Login) (service.C
 // Prepare picks the run's model among the vendor's, the first when it
 // names another, drops the effort and service tier, and returns the
 // vendor's model catalog to publish where Launch points the app server.
-func (a Adapter) Prepare(_ context.Context, run adapter.Run, _ adapter.Login) (adapter.Preparation, error) {
+func (a Adapter) Prepare(_ context.Context, run adapter.Run, login adapter.Login) (adapter.Preparation, error) {
 	catalog, err := a.vendor.catalog()
 	if err != nil {
 		return adapter.Preparation{}, err
 	}
 	run.Request = a.resolve(run.Request)
-	return adapter.Preparation{Run: run, Assets: []provisioning.RuntimeAsset{codex.CatalogAsset(catalog, a.vendor.home())}}, nil
+	home := ""
+	if login.Machine != nil {
+		home = login.Machine.Home()
+	}
+	return adapter.Preparation{Run: run, Assets: []provisioning.RuntimeAsset{codex.CatalogAsset(catalog, a.vendor.catalogHome(home))}}, nil
 }
 
 // ValidateKeyFormat rejects a key that cannot be one.
@@ -140,7 +144,7 @@ func (a Adapter) ExportContext(ctx context.Context, req service.RunRequest, logi
 		return adapter.ContextExport{}, ErrProjectRequired
 	}
 	req = a.resolve(req)
-	return codex.Export(ctx, login.Machine, req, a.vendor.harnessLabel(), a.vendor.configArgs(a.vendor.model(req.Model)))
+	return codex.Export(ctx, login.Machine, req, a.vendor.harnessLabel(), a.vendor.configArgs(a.vendor.model(req.Model), login.Machine.Home()))
 }
 
 // ViewsImages reports whether the vendor's model takes images.

@@ -14,25 +14,47 @@ import (
 	"time"
 )
 
-// Target runs native tools in the same workspace and account as the agent.
+// Target runs native tools in the same workspace and account as the agent:
+// on the host, in a project container (Container), or on a remote machine
+// (Remote). At most one of Container and Remote is set. Dir and Env are the
+// working folder and the added environment of a host or remote command.
 type Target struct {
 	Dir       string
 	Env       []string
 	Container *ContainerCommandSpec
+	Remote    RemoteRunner
 	Wrap      func(string, []string) (string, []string)
+}
+
+// OnHost reports whether the target is this server itself, not a container
+// or a remote machine.
+func (t Target) OnHost() bool {
+	return t.Container == nil && t.Remote == nil
 }
 
 // Command builds, but does not start, a command running binary with args on
 // the target. Wrap, when set, rewrites the command first; a container target
-// then runs it through lxc exec, while a host target runs it in Dir with Env.
+// then runs it through lxc exec, a remote target hands it to its runner with
+// Dir and Env, and a host target runs it in Dir with Env. A target with both
+// a container and a remote runner, or whose runner builds nothing, returns a
+// command that cannot start.
 func (t Target) Command(ctx context.Context, binary string, args ...string) *exec.Cmd {
 	if t.Wrap != nil {
 		binary, args = t.Wrap(binary, args)
 	}
-	if t.Container != nil {
+	switch {
+	case t.Container != nil && t.Remote != nil:
+		return FailedCommand(ctx, ErrAmbiguousTarget)
+	case t.Container != nil:
 		spec := *t.Container
 		spec.Binary, spec.Arguments = binary, args
 		return BuildContainerCommand(ctx, spec)
+	case t.Remote != nil:
+		cmd := t.Remote.Command(ctx, RemoteCommandSpec{Dir: t.Dir, Env: t.Env, Binary: binary, Arguments: args})
+		if cmd == nil {
+			return FailedCommand(ctx, ErrNoRemoteCommand)
+		}
+		return cmd
 	}
 	cmd := exec.CommandContext(ctx, binary, args...)
 	cmd.Dir, cmd.Env = t.Dir, t.Env
@@ -40,18 +62,18 @@ func (t Target) Command(ctx context.Context, binary string, args ...string) *exe
 }
 
 // Read returns the whole file at path on the target, using cat inside a
-// container.
+// container or on a remote machine.
 func (t Target) Read(ctx context.Context, path string) ([]byte, error) {
-	if t.Container == nil {
+	if t.OnHost() {
 		return os.ReadFile(path)
 	}
 	return t.Command(ctx, "cat", "--", path).Output()
 }
 
 // Size returns the size in bytes of the file at path on the target, using
-// stat inside a container.
+// stat inside a container or on a remote machine.
 func (t Target) Size(ctx context.Context, path string) (int64, error) {
-	if t.Container == nil {
+	if t.OnHost() {
 		s, err := os.Stat(path)
 		if err != nil {
 			return 0, err
@@ -68,7 +90,7 @@ func (t Target) Size(ctx context.Context, path string) (int64, error) {
 // Resolve returns path on the target with every symlink resolved. The path
 // must exist.
 func (t Target) Resolve(ctx context.Context, path string) (string, error) {
-	if t.Container == nil {
+	if t.OnHost() {
 		return filepath.EvalSymlinks(path)
 	}
 	b, err := t.Command(ctx, "realpath", "-e", "--", path).Output()
@@ -78,7 +100,7 @@ func (t Target) Resolve(ctx context.Context, path string) (string, error) {
 // Matches expands relative patterns under a known session root. Native session
 // identifiers are validated by the adapter before they are used in patterns.
 func (t Target) Matches(ctx context.Context, root, pattern string) ([]string, error) {
-	if t.Container == nil {
+	if t.OnHost() {
 		return filepath.Glob(filepath.Join(root, pattern))
 	}
 	depth := strconv.Itoa(1 + strings.Count(pattern, "/"))
@@ -115,7 +137,7 @@ func (t Target) SessionFile(ctx context.Context, root, path string) (string, err
 // (in /tmp inside a container) and returns its path. Callers remove it with
 // RemovePrivateDir.
 func (t Target) PrivateDir(ctx context.Context) (string, error) {
-	if t.Container == nil {
+	if t.OnHost() {
 		return os.MkdirTemp("", "remote-handoff-")
 	}
 	b, err := t.Command(ctx, "mktemp", "-d", "/tmp/remote-handoff-XXXXXXXXXX").Output()
@@ -131,7 +153,11 @@ func (t Target) PrivateDir(ctx context.Context) (string, error) {
 
 // RemovePrivateDir removes scratch space even when the request was cancelled.
 func (t Target) RemovePrivateDir(ctx context.Context, path string) error {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 3*time.Second)
+	limit := removePrivateDirTimeout
+	if t.Remote != nil {
+		limit = removeRemotePrivateDirTimeout
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 	defer cancel()
 	return t.Command(ctx, "rm", "-rf", "--", path).Run()
 }
@@ -139,7 +165,7 @@ func (t Target) RemovePrivateDir(ctx context.Context, path string) error {
 // Lines visits native JSONL records without buffering the whole transcript.
 // A nonnegative end is an immutable byte boundary recorded in a native fork.
 func (t Target) Lines(ctx context.Context, path string, end int64, visit func([]byte) (bool, error)) error {
-	if t.Container == nil {
+	if t.OnHost() {
 		f, err := os.Open(path)
 		if err != nil {
 			return err
@@ -240,7 +266,7 @@ func visitLines(ctx context.Context, stream io.Reader, end int64, visit func([]b
 }
 
 // ContainerName returns the project container the target runs in, or "" for
-// the host.
+// the host or a remote machine.
 func (t Target) ContainerName() string {
 	if t.Container == nil {
 		return ""

@@ -31,6 +31,9 @@ type Options struct {
 	// SkillLinksRequired turns the otherwise best-effort compatibility-link
 	// migration into a fatal run prerequisite.
 	SkillLinksRequired bool
+	// RemoteHosts, when set, is asked first whether the run belongs on a
+	// machine other than the project's container.
+	RemoteHosts service.RemoteHostResolver
 }
 
 // Preparer gets a project's container running and provisioned (CLI,
@@ -58,7 +61,9 @@ func New(
 
 // Prepare looks up the request's project, starts its container, provisions it
 // when container dependencies are wired, and returns the project's ID,
-// container name, and secrets. It emits container_starting and
+// container name, and secrets. When the options' RemoteHosts names a machine for
+// the run, the container is left alone and the result carries that machine and
+// the project's secrets instead. It emits container_starting and
 // container_preparing system events through emit (which may be nil) and blocks
 // until each step is done. Failing to list secrets is not an error; the result
 // then has no secrets.
@@ -70,6 +75,19 @@ func (p *Preparer) Prepare(
 	project, err := p.projects.Get(ctx, request.ProjectID)
 	if err != nil {
 		return service.PreparedProject{}, fmt.Errorf("project not found (%s): %w", request.ProjectID, err)
+	}
+	if p.options.RemoteHosts != nil {
+		host, err := p.options.RemoteHosts.RemoteHost(ctx, request)
+		if err != nil {
+			return service.PreparedProject{}, fmt.Errorf("find the remote machine: %w", err)
+		}
+		if host != nil {
+			prepared := service.PreparedProject{ID: project.ID, Remote: host}
+			if secrets, err := p.projects.ListSecrets(ctx, project.ID); err == nil {
+				prepared.Secrets = secrets
+			}
+			return prepared, nil
+		}
 	}
 	if project.ContainerName == "" {
 		return service.PreparedProject{}, fmt.Errorf("project %s has no container - recreate the project", project.ID)

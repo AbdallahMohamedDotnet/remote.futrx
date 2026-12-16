@@ -74,16 +74,26 @@ func (v vendor) catalog() ([]byte, error) {
 	return codex.ModelCatalog(models)
 }
 
+// catalogHome returns the CLI home a run uses, which holds the model
+// catalog: home when the run names one, else the container home.
+func (v vendor) catalogHome(home string) string {
+	if home == "" {
+		return v.home()
+	}
+	return home
+}
+
 // configArgs returns the Codex -c overrides that run model through the
-// vendor's model provider: its context window, the runtime model catalog,
-// and the vendor's Responses endpoint with the key from its variable.
-func (v vendor) configArgs(model vendors.Model) []string {
+// vendor's model provider: its context window, the runtime model catalog
+// in the CLI home home, and the vendor's Responses endpoint with the key
+// from its variable.
+func (v vendor) configArgs(model vendors.Model, home string) []string {
 	provider := string(v.providerID())
 	return []string{
 		"-c", `model="` + model.ID + `"`,
 		"-c", `model_provider="` + provider + `"`,
 		"-c", `model_context_window=` + strconv.Itoa(model.ContextWindow),
-		"-c", `model_catalog_json="` + codex.CatalogPath(v.home()) + `"`,
+		"-c", `model_catalog_json="` + codex.CatalogPath(v.catalogHome(home)) + `"`,
 		"-c", `model_providers.` + provider + `.name="` + v.Label + `"`,
 		"-c", `model_providers.` + provider + `.base_url="` + v.Responses.BaseURL + `"`,
 		"-c", `model_providers.` + provider + `.env_key="` + v.KeyVariable + `"`,

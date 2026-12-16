@@ -146,7 +146,7 @@ func (m *Machine) ReadFile(ctx context.Context, name string, offset int64) ([]by
 		return m.target.Read(ctx, resolved)
 	}
 	var content []byte
-	if m.target.Container == nil {
+	if m.target.OnHost() {
 		content, err = readFrom(resolved, offset)
 	} else {
 		content, err = m.target.Command(ctx, "tail", "-c", "+"+strconv.FormatInt(offset+1, 10), "--", resolved).Output()
@@ -203,7 +203,7 @@ func (m *Machine) Remove(ctx context.Context, name string) error {
 		return adapter.ErrOutsideHome
 	}
 	target := filepath.Join(parent, base)
-	if m.target.Container == nil {
+	if m.target.OnHost() {
 		if err := os.Remove(target); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -262,7 +262,7 @@ func (m *Machine) Link(ctx context.Context, target, link string) error {
 		}
 		return adapter.ErrOutsideHome
 	}
-	if m.target.Container == nil {
+	if m.target.OnHost() {
 		err = os.MkdirAll(parent, 0o700)
 	} else {
 		err = m.target.Command(ctx, "sh", "-c", `umask 077 && mkdir -p -- "$1"`, "make-private-folder", parent).Run()
@@ -278,7 +278,7 @@ func (m *Machine) Link(ctx context.Context, target, link string) error {
 		return adapter.ErrOutsideHome
 	}
 	at := filepath.Join(resolvedParent, filepath.Base(full))
-	if m.target.Container == nil {
+	if m.target.OnHost() {
 		return os.Symlink(resolvedTarget, at)
 	}
 	return m.target.Command(ctx, "sh", "-c", `[ ! -e "$2" ] && [ ! -L "$2" ] && ln -s -- "$1" "$2"`, "link-into-private-folder", resolvedTarget, at).Run()
@@ -300,7 +300,7 @@ func (m *Machine) WriteFile(ctx context.Context, name string, data []byte) error
 		return adapter.ErrOutsideHome
 	}
 	target := filepath.Join(parent, filepath.Base(full))
-	if m.target.Container == nil {
+	if m.target.OnHost() {
 		file, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|syscall.O_NOFOLLOW, 0o600)
 		if err != nil {
 			return err
