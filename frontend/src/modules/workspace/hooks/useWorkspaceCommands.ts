@@ -1,12 +1,14 @@
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { useWorkspaceContext } from "@/modules/workspace/hooks/useWorkspaceContext.ts";
+import { useChatDeleteNote } from "@/modules/chat/hooks/useChatDeleteNote.ts";
 import { chatService } from "@/modules/chat/services/chatService.ts";
 import { chatTitleState } from "@/modules/workspace/services/chatTitleState.ts";
 
 export function useWorkspaceCommands() {
   const workspace = useWorkspaceContext();
   const confirm = useConfirm();
+  const deleteNote = useChatDeleteNote();
 
   function newProject() {
     workspace.openCreateProject();
@@ -25,7 +27,12 @@ export function useWorkspaceCommands() {
     await confirm({
       title: "Delete chat",
       description: "This action cannot be undone.",
-      message: `"${chat.title || "Untitled chat"}" and its full message history will be permanently removed.`,
+      message: [
+        `"${chat.title || "Untitled chat"}" and its full message history will be permanently removed.`,
+        await deleteNote(chat),
+      ]
+        .filter(Boolean)
+        .join(" "),
       confirmLabel: "Delete chat",
       pendingLabel: "Deleting\u2026",
       action: () => workspace.deleteChat(chat.id),
@@ -73,6 +80,8 @@ export function useWorkspaceCommands() {
   return {
     newProject,
     newChatInProject,
+    /** Rejects with the server text, for the panel that asked to show it. */
+    createDaytonaChat: workspace.createDaytonaChat,
     deleteChat,
     toggleChatUnread,
     forkChat,

@@ -11,6 +11,7 @@ import type {
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
 import { chatPreferenceState } from "@/modules/chat/services/chatPreferenceState.ts";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
 import { useChatMetaActions } from "@/modules/chat/hooks/useChatMetaActions.ts";
 
 export function useChatPreferences({
@@ -40,12 +41,26 @@ export function useChatPreferences({
     displayProvider,
   );
   const metaActions = useChatMetaActions({ chatId: chat.id, refreshMeta });
+  const runLocation = useRunLocation(displayMeta);
+  // A chat in Daytona is its own: nothing changed in it becomes the default
+  // for new chats, and the sign-in the defaults remember is left alone.
+  const remember = (patch: Parameters<typeof setChatSettings>[1]) => {
+    if (runLocation.rememberChoices)
+      void setChatSettings(preferenceScope, patch);
+  };
 
   function changeAgent(
     provider: ChatProvider,
     accountId: string,
     model: string,
   ) {
+    if (!runLocation.agentSwitching) {
+      // It runs on one shared key: only the model can change, and the
+      // provider and account are never sent.
+      if (model === displayModel) return;
+      metaActions.applyMeta({ model, reasoningEffort: "", serviceTier: "" });
+      return;
+    }
     if (
       provider === displayProvider &&
       accountId === displayMeta.accountId &&
@@ -61,7 +76,7 @@ export function useChatPreferences({
       ...(agentChanged ? { reasoningEffort: "", serviceTier: "" } : {}),
       ...(providerChanged ? { selectedSkills: [] } : {}),
     });
-    void setChatSettings(preferenceScope, {
+    remember({
       provider,
       accountId,
       model,
@@ -104,27 +119,27 @@ export function useChatPreferences({
       ...(reasoningPreset ? { reasoningEffort: reasoningPreset } : {}),
     };
     metaActions.applyMeta(patch);
-    void setChatSettings(preferenceScope, patch);
+    remember(patch);
   }
 
   function changeReasoningEffort(reasoningEffort: ReasoningEffort) {
     metaActions.applyMeta({ reasoningEffort });
-    void setChatSettings(preferenceScope, { reasoningEffort });
+    remember({ reasoningEffort });
   }
 
   function changeServiceTier(serviceTier: ServiceTier) {
     metaActions.applyMeta({ serviceTier });
-    void setChatSettings(preferenceScope, { serviceTier });
+    remember({ serviceTier });
   }
 
   function changeApprovalPolicy(approvalPolicy: ApprovalPolicy) {
     metaActions.applyMeta({ approvalPolicy });
-    void setChatSettings(preferenceScope, { approvalPolicy });
+    remember({ approvalPolicy });
   }
 
   function changeSandboxPolicy(sandboxPolicy: SandboxPolicy) {
     metaActions.applyMeta({ sandboxPolicy });
-    void setChatSettings(preferenceScope, { sandboxPolicy });
+    remember({ sandboxPolicy });
   }
 
   return {

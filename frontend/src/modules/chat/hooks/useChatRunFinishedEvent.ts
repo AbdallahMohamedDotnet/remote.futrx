@@ -15,11 +15,14 @@ export function useChatRunFinishedEvent({
   projectId,
   cwd,
   status,
+  enabled = true,
 }: {
   chatId: string;
   projectId?: string;
   cwd?: string;
   status: ChatStatus;
+  /** False for a chat that runs where this server cannot see its files. */
+  enabled?: boolean;
 }) {
   const previousRef = useRef<ChatRunSnapshot | null>(null);
 
@@ -27,7 +30,7 @@ export function useChatRunFinishedEvent({
     const next = { chatId, status };
     const finished = chatRunFinished(previousRef.current, next);
     previousRef.current = next;
-    if (!finished) return;
+    if (!finished || !enabled) return;
     extensionEventService.emit(EXTENSION_EVENTS.chatRunFinished, {
       chatId,
       ...(projectId ? { projectId } : {}),

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { CHAT_TITLE_MAX_LENGTH } from "@/modules/chat/constants/chat.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import { Edit, Eye, EyeOff, GitFork, Trash } from "@/core/ui/icons.tsx";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
 import { RowMenu } from "@/modules/workspace/ui/sidebar/RowMenu.tsx";
 
 export function ChatRow({
@@ -30,6 +31,7 @@ export function ChatRow({
 }) {
   const { shortcutService } = useShortcutRules();
   const { relativeTimeService } = useRelativeTimeFormat();
+  const runLocation = useRunLocation(chat);
 
   const rawUnread = (chat.lastMessageAt || 0) > (chat.lastReadAt || 0);
   const unread = !active && rawUnread;
@@ -152,6 +154,7 @@ export function ChatRow({
                 {
                   label: "Fork chat",
                   icon: <GitFork class="h-3.5 w-3.5" />,
+                  disabledReason: runLocation.forkReason ?? undefined,
                   onSelect: onFork,
                 },
                 {

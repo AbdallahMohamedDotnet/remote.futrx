@@ -12,6 +12,8 @@ export interface RowMenuItem {
   badge?: string;
   /** Draws a rule above the item, to set it apart from the ones before. */
   separated?: boolean;
+  /** Why the item cannot be chosen now; it stays listed and says so. */
+  disabledReason?: string;
   onSelect: (event: Event) => void;
 }
 
@@ -187,12 +189,26 @@ export function RowMenu({
                 <button
                   type="button"
                   role="menuitem"
+                  aria-disabled={item.disabledReason ? true : undefined}
+                  aria-label={
+                    item.disabledReason
+                      ? `${item.label}. ${item.disabledReason}`
+                      : undefined
+                  }
+                  title={item.disabledReason}
                   onClick={(event) => {
+                    if (item.disabledReason) return;
                     close();
                     item.onSelect(event);
                   }}
                   class={`flex h-[34px] w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] max-md:h-11
-                        ${item.danger ? "text-accent-red hover:bg-accent-red/10" : "text-ink-100 hover:bg-tint-strong"}`}
+                        ${
+                          item.disabledReason
+                            ? "cursor-default text-ink-400 opacity-60"
+                            : item.danger
+                              ? "text-accent-red hover:bg-accent-red/10"
+                              : "text-ink-100 hover:bg-tint-strong"
+                        }`}
                 >
                   <span class="grid h-4 w-4 place-items-center opacity-80">
                     {item.icon}

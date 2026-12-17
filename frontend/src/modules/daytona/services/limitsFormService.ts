@@ -43,6 +43,7 @@ class LimitsFormService {
       blockAll: limits.network.blockAll,
       allowDomains: limits.network.allowDomains.join("\n"),
       allowCidrs: limits.network.allowCidrs.join("\n"),
+      sendProjectSecrets: limits.sendProjectSecrets,
     };
   }
 
@@ -127,6 +128,7 @@ class LimitsFormService {
               allowCidrs: this.lines(draft.allowCidrs),
             }
           : { blockAll: false, allowDomains: [], allowCidrs: [] },
+        sendProjectSecrets: draft.sendProjectSecrets,
       },
     };
   }
@@ -157,6 +159,7 @@ class LimitsFormService {
       limits.network.blockAll,
       limits.network.allowDomains,
       limits.network.allowCidrs,
+      limits.sendProjectSecrets,
     ]);
   }
 

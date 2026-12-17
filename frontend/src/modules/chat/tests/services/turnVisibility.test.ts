@@ -3,6 +3,7 @@ import { test } from "vitest";
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import {
   hasVisibleAssistantContent,
+  promptTimeBefore,
   showTerminalTurnStatus,
   showTurnActivity,
 } from "@/modules/chat/services/turnVisibility.ts";
@@ -86,4 +87,34 @@ test("hides routine and interrupted provider status rows while retaining failure
     }),
     true,
   );
+});
+
+test("the run card waits for the sandbox, then shows before the first output", () => {
+  const step = (s: string) => ({ step: s as "creating" | "ready" });
+  const prompt = { type: "user" as const, text: "go", t: 1 };
+  const preparing = { type: "setup" as const, steps: [step("creating")], t: 2 };
+  const ready = {
+    type: "setup" as const,
+    steps: [step("creating"), step("ready")],
+    t: 2,
+  };
+  assert.equal(
+    showTurnActivity("streaming", [prompt, preparing], false),
+    false,
+  );
+  assert.equal(showTurnActivity("streaming", [prompt, ready], false), true);
+});
+
+test("a turn is timed from the prompt, past a setup block", () => {
+  const prompt = { type: "user" as const, text: "go", t: 10 };
+  const setup = { type: "setup" as const, steps: [], t: 11 };
+  const answer = {
+    type: "assistant" as const,
+    parts: [],
+    t: 12,
+    isComplete: false,
+  };
+  assert.equal(promptTimeBefore([prompt, setup, answer], 2), 10);
+  assert.equal(promptTimeBefore([prompt, answer], 1), 10);
+  assert.equal(promptTimeBefore([setup, answer], 1), undefined);
 });

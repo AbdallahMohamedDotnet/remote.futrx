@@ -22,6 +22,7 @@ export function createInlineRenderer({
   splitBidiSegments,
   hasLtrText,
   internalPathOpenUrl,
+  withheld,
 }: {
   findImageSyntaxAt: ReturnType<
     typeof useExtractImageSyntax
@@ -33,6 +34,8 @@ export function createInlineRenderer({
   internalPathOpenUrl: ReturnType<
     typeof useWorkspaceLink
   >["internalPathOpenUrl"];
+  /** Links that must show as text: files this server holds for another chat. */
+  withheld: ReturnType<typeof useWorkspaceLink>["withheld"];
 }) {
   function renderInline(
     text: string,
@@ -108,6 +111,12 @@ export function createInlineRenderer({
         // as `[label](href)` (http, absolute paths, internal chat/IDE URLs).
         // Bare `!` (no following `[`) is treated as a literal character.
         const found = findImageSyntaxAt(text, index);
+        if (found && withheld(found.src)) {
+          flush();
+          if (found.alt) nodes.push(found.alt);
+          index = found.end;
+          continue;
+        }
         if (found) {
           const src = safeHref(found.src, context);
           if (src) {
@@ -125,6 +134,21 @@ export function createInlineRenderer({
         const hrefStart = labelEnd >= 0 ? labelEnd + 1 : -1;
         if (hrefStart >= 0 && text[hrefStart] === "(") {
           const hrefEnd = text.indexOf(")", hrefStart + 1);
+          if (
+            hrefEnd > hrefStart + 1 &&
+            withheld(text.slice(hrefStart + 1, hrefEnd).trim())
+          ) {
+            flush();
+            nodes.push(
+              renderInline(
+                text.slice(index + 1, labelEnd),
+                `${keyPrefix}-${nodes.length}`,
+                context,
+              ),
+            );
+            index = hrefEnd + 1;
+            continue;
+          }
           if (hrefEnd > hrefStart + 1) {
             const href = safeHref(text.slice(hrefStart + 1, hrefEnd), context);
             if (href) {

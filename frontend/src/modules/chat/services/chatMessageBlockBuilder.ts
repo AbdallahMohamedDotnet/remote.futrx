@@ -5,6 +5,7 @@ import type {
   ChatMessageBlock,
 } from "@/modules/chat/models/chatMessage.ts";
 import { chatInteractionService } from "@/modules/chat/services/chatInteractionService.ts";
+import { setupProgressService } from "@/modules/chat/services/setupProgressService.ts";
 import { isTerminalTurnStatus } from "@/modules/chat/services/turnStatus.ts";
 
 type AssistantToolPart = Extract<AssistantMessagePart, { kind: "tool" }>;
@@ -211,6 +212,10 @@ class ChatMessageBlockBuilder {
           return next;
         return [...next, { type: "error", message: event.message, t: event.t }];
       }
+      case "system":
+        return event.subtype === "daytona_setup"
+          ? setupProgressService.append(blocks, event)
+          : blocks;
       default:
         return blocks;
     }

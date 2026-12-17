@@ -91,3 +91,73 @@ test("connection routes", async () => {
   await daytonaApi.testConnection();
   assert.equal(lastCall(test).url, "/api/daytona/connection/test");
 });
+
+test("a server without model keys, host keys or the secrets flag reads as empty and off", async () => {
+  respond(200, { apiUrl: "u", keySet: true, instanceId: "i" });
+  const connection = await daytonaApi.connection();
+  assert.deepEqual(connection.modelKeys, []);
+  assert.deepEqual(connection.sshHostKeys, []);
+  respond(200, { enabled: true, network: {} });
+  assert.equal((await daytonaApi.limits()).sendProjectSecrets, false);
+  respond(200, { enabled: true, network: {}, sendProjectSecrets: true });
+  assert.equal(
+    (await daytonaApi.saveLimits({} as never)).sendProjectSecrets,
+    true,
+  );
+});
+
+test("model key and host key routes carry only what the contract names", async () => {
+  const save = respond(200, {});
+  await daytonaApi.saveModelKey("openai", "sk-1");
+  assert.equal(lastCall(save).url, "/api/daytona/model-keys/openai");
+  assert.equal(lastCall(save).init.method, "PUT");
+  assert.deepEqual(JSON.parse(String(lastCall(save).init.body)), {
+    apiKey: "sk-1",
+  });
+
+  const remove = respond(204);
+  await daytonaApi.deleteModelKey("anthropic");
+  assert.equal(lastCall(remove).url, "/api/daytona/model-keys/anthropic");
+  assert.equal(lastCall(remove).init.method, "DELETE");
+
+  const confirm = respond(200, {});
+  const key = { host: "h", port: 2222, fingerprint: "SHA256:x" };
+  await daytonaApi.confirmSshHostKey(key);
+  assert.equal(lastCall(confirm).url, "/api/daytona/ssh-host-keys/confirm");
+  assert.deepEqual(JSON.parse(String(lastCall(confirm).init.body)), key);
+});
+
+test("an empty 200 answer is a success and a refusal is still an error", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response("", { status: 200 })),
+  );
+  await daytonaApi.confirmSshHostKey({ host: "h", port: 1, fingerprint: "f" });
+  respond(409, { error: "changed" });
+  await assert.rejects(
+    daytonaApi.confirmSshHostKey({ host: "h", port: 1, fingerprint: "f" }),
+    (cause) => cause instanceof ApiError && cause.status === 409,
+  );
+});
+
+test("disconnecting returns the secrets Daytona kept, and none when the answer is empty", async () => {
+  respond(200, { remainingSecrets: ["futrx-anthropic"] });
+  assert.deepEqual(await daytonaApi.deleteConnection(), ["futrx-anthropic"]);
+  respond(200, {});
+  assert.deepEqual(await daytonaApi.deleteConnection(), []);
+  respond(204);
+  assert.deepEqual(await daytonaApi.deleteConnection(), []);
+});
+
+test("chat options ask for the project and fill in what an answer leaves out", async () => {
+  const fetchMock = respond(200, { available: true });
+  const options = await daytonaApi.chatOptions("a b");
+  assert.equal(
+    lastCall(fetchMock).url,
+    "/api/daytona/chat-options?projectId=a%20b",
+  );
+  assert.equal(options.available, true);
+  assert.deepEqual(options.providers, []);
+  assert.equal(options.repository.dirty, false);
+  assert.equal(options.sendsProjectSecrets, false);
+});

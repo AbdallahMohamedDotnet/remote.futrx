@@ -6,12 +6,15 @@ export function AttachButton({
   uploading,
   disconnected,
   unsupported,
+  blockedReason,
   onFilesSelected,
 }: {
   fileInputRef: RefObject<HTMLInputElement>;
   uploading: boolean;
   disconnected: boolean;
   unsupported?: boolean;
+  /** Why attaching is off here; shown as the label and title. */
+  blockedReason?: string;
   onFilesSelected: (files: File[]) => void;
 }) {
   return (
@@ -19,19 +22,23 @@ export function AttachButton({
       <button
         type="button"
         onClick={() => fileInputRef.current?.click()}
-        disabled={uploading || disconnected || unsupported}
+        disabled={uploading || disconnected || unsupported || !!blockedReason}
         class="codex-icon-button ml-auto grid h-9 w-9 flex-none place-items-center rounded-control
                text-ink-400 transition-colors hover:bg-tint-strong hover:text-ink-100
                active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100"
         aria-label={
-          unsupported
-            ? "Attachments are unavailable for this model"
-            : "Attach files"
+          blockedReason
+            ? blockedReason
+            : unsupported
+              ? "Attachments are unavailable for this model"
+              : "Attach files"
         }
         title={
-          unsupported
-            ? "The selected model reports text-only input"
-            : "Attach (or drag-and-drop / paste images)"
+          blockedReason
+            ? blockedReason
+            : unsupported
+              ? "The selected model reports text-only input"
+              : "Attach (or drag-and-drop / paste images)"
         }
       >
         <Paperclip class="w-4 h-4" />

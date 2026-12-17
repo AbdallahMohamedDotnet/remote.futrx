@@ -1,3 +1,5 @@
+import { SandboxWorkspace } from "@/modules/daytona/ui/SandboxWorkspace.tsx";
+import { useDaytonaStatus } from "@/modules/daytona/hooks/useDaytonaStatus.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { useConfirm } from "@/core/hooks/useConfirm.ts";
 import { useSandboxDetail } from "@/modules/daytona/hooks/useSandboxDetail.ts";
@@ -15,6 +17,7 @@ import { Skeleton } from "@/core/ui/Skeleton.tsx";
 
 function SandboxDetailPanel({ sandboxId }: { sandboxId: string }) {
   const detail = useSandboxDetail(sandboxId);
+  const { status } = useDaytonaStatus();
   const relations = useSandboxRelations();
   const { actions, paths } = useSandboxPresentation();
   const confirm = useConfirm();
@@ -158,6 +161,11 @@ function SandboxDetailPanel({ sandboxId }: { sandboxId: string }) {
           ))}
         </div>
       )}
+
+      {sandbox.managed &&
+        sandbox.state === "started" &&
+        status?.enabled &&
+        detail.actions.length > 0 && <SandboxWorkspace id={sandbox.id} />}
 
       <SandboxFacts sandbox={sandbox} relations={relations} />
 

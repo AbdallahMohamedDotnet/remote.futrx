@@ -4,7 +4,9 @@ import { ConnectionCard } from "@/modules/daytona/ui/ConnectionCard.tsx";
 import { DaytonaFrame } from "@/modules/daytona/ui/DaytonaFrame.tsx";
 import { DaytonaNotice } from "@/modules/daytona/ui/DaytonaNotice.tsx";
 import { DaytonaPowerCard } from "@/modules/daytona/ui/DaytonaPowerCard.tsx";
+import { HostKeysCard } from "@/modules/daytona/ui/HostKeysCard.tsx";
 import { LimitsForm } from "@/modules/daytona/ui/LimitsForm.tsx";
+import { ModelKeysCard } from "@/modules/daytona/ui/ModelKeysCard.tsx";
 import { Skeleton } from "@/core/ui/Skeleton.tsx";
 
 function ConnectionPanel() {
@@ -26,7 +28,8 @@ function ConnectionPanel() {
         {settings.error}
       </DaytonaNotice>
     );
-  if (!settings.connection)
+  const { connection } = settings;
+  if (!connection)
     return (
       <div role="status" aria-label="Loading connection" class="space-y-2">
         <Skeleton class="h-40 w-full" />
@@ -54,6 +57,8 @@ function ConnectionPanel() {
       )}
       <ConnectionCard settings={settings} />
       <DaytonaPowerCard settings={settings} />
+      {connection.keySet && <ModelKeysCard settings={settings} />}
+      {connection.keySet && <HostKeysCard settings={settings} />}
       <LimitsForm settings={settings} />
     </div>
   );

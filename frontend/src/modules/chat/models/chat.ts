@@ -40,6 +40,9 @@ export interface ChatMeta {
   approvalPolicy?: ApprovalPolicy;
   sandboxPolicy?: SandboxPolicy;
   projectId?: string;
+  /** Where the agent runs; absent for a chat on this server. */
+  runLocation?: "daytona";
+  sandboxId?: string;
   selectedSkills?: SelectedSkill[];
   /**
    * Skills a message of this chat has loaded, for each provider. The agent
@@ -191,6 +194,8 @@ export interface ChatComposerSessionStoreState {
 export interface ChatComposerSessionStoreActions {
   setDraft: (chatId: string, text: string) => void;
   setQueuedPrompts: (chatId: string, prompts: QueuedPrompt[]) => void;
+  /** Carries the text typed now in one chat over to another, leaving none behind. */
+  moveDraft: (fromChatId: string, toChatId: string) => void;
 }
 
 // Server verdict on a prompt sent with a clientId: accepted means a run
@@ -212,6 +217,7 @@ export interface CreateChatInput {
   approvalPolicy?: ApprovalPolicy;
   sandboxPolicy?: SandboxPolicy;
   projectId?: string;
+  runLocation?: "daytona";
   selectedSkills?: SelectedSkill[];
 }
 

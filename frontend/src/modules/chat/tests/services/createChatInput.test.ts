@@ -3,7 +3,10 @@ import { test } from "vitest";
 import type { AgentAuthProvider } from "@/core/models/auth.ts";
 import type { UserSettings } from "@/modules/settings/models/settings.ts";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
-import { createChatInput } from "@/modules/chat/services/createChatInput.ts";
+import {
+  createChatInput,
+  createDaytonaChatInput,
+} from "@/modules/chat/services/createChatInput.ts";
 
 const settings: Pick<UserSettings, "chat" | "projectChat"> = {
   chat: {
@@ -251,4 +254,40 @@ test("keeps the saved provider when no provider is usable", () => {
     createChatInput(unassignedSaved, "project-1", providers).provider,
     "codex",
   );
+});
+
+test("a Daytona chat sends no account and keeps model choices only for the saved provider", () => {
+  const same = createDaytonaChatInput(
+    {
+      projectChat: {
+        ...settings.projectChat,
+        provider: "codex",
+        model: "m1",
+        mode: "plan",
+        reasoningEffort: "high",
+        serviceTier: "fast",
+      },
+    },
+    "p1",
+    "codex",
+  );
+  assert.deepEqual(same, {
+    projectId: "p1",
+    provider: "codex",
+    runLocation: "daytona",
+    model: "m1",
+    mode: "plan",
+    reasoningEffort: "high",
+    serviceTier: "fast",
+    approvalPolicy: "never",
+    sandboxPolicy: "readOnly",
+  });
+  assert.equal("accountId" in same, false);
+  const other = createDaytonaChatInput(settings, "p1", "claude");
+  assert.equal(other.model, "");
+  assert.equal(other.mode, "");
+  assert.equal(other.reasoningEffort, "");
+  assert.equal(other.serviceTier, "");
+  assert.equal(other.approvalPolicy, "never");
+  assert.equal(other.sandboxPolicy, "readOnly");
 });

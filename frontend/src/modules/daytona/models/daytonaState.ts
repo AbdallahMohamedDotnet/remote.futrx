@@ -1,4 +1,5 @@
 import type {
+  DaytonaChatOptions,
   DaytonaConnection,
   DaytonaConnectionTest,
   DaytonaLimits,
@@ -49,7 +50,13 @@ export interface SandboxDetailState {
 }
 
 export type ConnectionSection =
-  "connection" | "limits" | "test" | "enable" | "disconnect";
+  | "connection"
+  | "limits"
+  | "test"
+  | "enable"
+  | "disconnect"
+  | "modelKey"
+  | "hostKey";
 
 export interface ConnectionNotice {
   section: ConnectionSection;
@@ -69,4 +76,17 @@ export interface DaytonaConnectionState {
   /** The last successful action, shown in the card that produced it. */
   notice: ConnectionNotice | null;
   test: DaytonaConnectionTest | null;
+  /** The model key or host key row a save, remove or confirm is working on. */
+  activeRow: string | null;
+  /** Daytona secrets a disconnect could not delete, until the next action. */
+  remainingSecrets: string[];
+  /** Server errors per row of those two cards. */
+  rowErrors: Record<string, string>;
+}
+
+export interface DaytonaChatOptionsState {
+  options: DaytonaChatOptions | null;
+  loading: boolean;
+  /** Set when the last read failed; the options of an earlier read stay. */
+  error: string | null;
 }

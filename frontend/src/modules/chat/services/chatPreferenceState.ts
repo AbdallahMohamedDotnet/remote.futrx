@@ -18,6 +18,8 @@ class ChatPreferenceState {
     const loadedSkills = chat.loadedSkills ?? baseMeta.loadedSkills ?? [];
     return {
       ...baseMeta,
+      ...(chat.runLocation ? { runLocation: chat.runLocation } : {}),
+      ...(chat.sandboxId ? { sandboxId: chat.sandboxId } : {}),
       // Workspace chat upserts are the live cross-client source. Prefer their
       // preference fields over the one-time detail fetch so a selection made
       // on another browser is reflected while this chat remains open.

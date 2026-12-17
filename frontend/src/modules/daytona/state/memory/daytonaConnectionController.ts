@@ -2,6 +2,8 @@ import { messageOf } from "@/core/errors/messageOf.ts";
 import type {
   DaytonaConnectionInput,
   DaytonaLimits,
+  ModelKeyProvider,
+  SshHostKeyConfirmation,
 } from "@/modules/daytona/models/daytona.ts";
 import type { DaytonaConnectionApi } from "@/modules/daytona/models/daytonaPorts.ts";
 import type {
@@ -75,13 +77,18 @@ export class DaytonaConnectionController {
     });
   }
 
-  private begin(section: ConnectionSection): boolean {
+  private begin(section: ConnectionSection, row?: string): boolean {
     if (this.store.getState().saving) return false;
-    const { errors } = this.store.getState();
+    const { errors, rowErrors } = this.store.getState();
+    const nextRowErrors = { ...rowErrors };
+    if (row) delete nextRowErrors[row];
     this.store.getState().patch({
       saving: section,
+      activeRow: row ?? null,
       errors: { ...errors, [section]: undefined },
+      rowErrors: nextRowErrors,
       notice: null,
+      remainingSecrets: [],
     });
     return true;
   }
@@ -131,8 +138,9 @@ export class DaytonaConnectionController {
   disconnect = async (): Promise<void> => {
     if (!this.begin("disconnect")) return;
     const generation = this.generation;
+    let remainingSecrets: string[];
     try {
-      await this.api.deleteConnection();
+      remainingSecrets = await this.api.deleteConnection();
     } catch (cause) {
       if (generation === this.generation)
         this.fail("disconnect", cause, "Could not disconnect.");
@@ -158,9 +166,94 @@ export class DaytonaConnectionController {
     }
     this.store.getState().patch({
       saving: null,
+      remainingSecrets,
       notice: { section: "disconnect", text: "Disconnected from Daytona." },
     });
   };
+
+  /** True when saved, so the row can drop the key it held. */
+  saveModelKey = (
+    provider: ModelKeyProvider,
+    apiKey: string,
+  ): Promise<boolean> =>
+    this.changeRow(
+      "modelKey",
+      provider,
+      () => this.api.saveModelKey(provider, apiKey),
+      "Key saved.",
+      "Could not save the key.",
+    );
+
+  removeModelKey = (provider: ModelKeyProvider): Promise<boolean> =>
+    this.changeRow(
+      "modelKey",
+      provider,
+      () => this.api.deleteModelKey(provider),
+      "Key removed.",
+      "Could not remove the key.",
+    );
+
+  /** Sends the fingerprint that was shown; a key that moved on is refused. */
+  confirmHostKey = (key: SshHostKeyConfirmation): Promise<boolean> =>
+    this.changeRow(
+      "hostKey",
+      `${key.host}:${key.port}`,
+      () => this.api.confirmSshHostKey(key),
+      "Host key confirmed.",
+      "Could not confirm the host key.",
+      true,
+    );
+
+  /**
+   * Answers of these calls may be empty or carry the connection, so the
+   * connection is always read again. After a refused confirmation it is read
+   * again too, because the key it named may have changed meanwhile.
+   */
+  private async changeRow(
+    section: "modelKey" | "hostKey",
+    row: string,
+    run: () => Promise<void>,
+    done: string,
+    fallback: string,
+    reloadOnFailure = false,
+  ): Promise<boolean> {
+    if (!this.begin(section, row)) return false;
+    const generation = this.generation;
+    try {
+      await run();
+    } catch (cause) {
+      if (generation !== this.generation) return false;
+      this.store.getState().patch({
+        saving: null,
+        rowErrors: {
+          ...this.store.getState().rowErrors,
+          [row]: messageOf(cause, fallback),
+        },
+      });
+      if (reloadOnFailure) await this.reloadConnection(generation);
+      return false;
+    }
+    await this.reloadConnection(generation);
+    if (generation !== this.generation) return true;
+    this.store
+      .getState()
+      .patch({ saving: null, notice: { section, text: done } });
+    return true;
+  }
+
+  /** A failed read keeps the data on screen and offers the page's Retry. */
+  private async reloadConnection(generation: number): Promise<void> {
+    try {
+      const connection = await this.api.connection();
+      if (generation !== this.generation) return;
+      this.store.getState().patch({ connection });
+    } catch (cause) {
+      if (generation !== this.generation) return;
+      this.store.getState().patch({
+        error: messageOf(cause, "Could not load the connection."),
+      });
+    }
+  }
 
   test = async (): Promise<void> => {
     if (!this.begin("test")) return;

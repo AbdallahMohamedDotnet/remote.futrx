@@ -21,6 +21,8 @@ import { MessageList } from "@/modules/chat/ui/messages/MessageList.tsx";
 import { ThreadHeader } from "@/modules/chat/ui/header/ThreadHeader.tsx";
 import { ThreadEmptyState } from "@/modules/chat/ui/messages/ThreadEmptyState.tsx";
 import { StarterPrompts } from "@/modules/chat/ui/messages/StarterPrompts.tsx";
+import { useThreadEmpty } from "@/modules/chat/hooks/useThreadEmpty.ts";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
 import type { ProjectStatus } from "@/modules/projects/models/project.ts";
 
 export function ChatThread({
@@ -56,6 +58,8 @@ export function ChatThread({
   streamingPresentation,
   onToggleWork,
   onPickStarter,
+  runLocation,
+  startPanel,
 }: {
   chat: ChatMeta;
   find: ChatFind;
@@ -94,13 +98,19 @@ export function ChatThread({
   /** Holds the thread's scroll position while a work log opens or closes. */
   onToggleWork: () => void;
   onPickStarter: (prompt: string) => void;
+  /** The "Run in" choice, laid over the foot of the empty thread. */
+  runLocation?: ComponentChildren;
+  /** Stands in for the starters while it is shown. */
+  startPanel?: ComponentChildren;
 }) {
-  const empty =
-    status === "ready" &&
-    blocks.length === 0 &&
-    !hasOlder &&
-    !hasNewer &&
-    !error;
+  const { daytona } = useRunLocation(chat);
+  const empty = useThreadEmpty({
+    status,
+    blockCount: blocks.length,
+    hasOlder,
+    hasNewer,
+    error,
+  });
 
   const starters = useMemo(() => {
     const sets = THREAD_STARTER_SETS;
@@ -157,15 +167,24 @@ export function ChatThread({
           />
           {status === "loading" && blocks.length === 0 && <MessageSkeleton />}
           {empty && (
-            <div class="absolute inset-0 flex flex-col overflow-y-auto py-4">
+            <div
+              class={`absolute inset-0 flex flex-col overflow-y-auto py-4${
+                runLocation ? " [@media(max-height:640px)]:pb-14" : ""
+              }`}
+            >
               <div class="my-auto w-full flex-none">
-                <ThreadEmptyState />
-                {!composer.text && (
-                  <StarterPrompts starters={starters} onPick={onPickStarter} />
-                )}
+                {!startPanel && <ThreadEmptyState daytona={daytona} />}
+                {startPanel ??
+                  (!composer.text && (
+                    <StarterPrompts
+                      starters={starters}
+                      onPick={onPickStarter}
+                    />
+                  ))}
               </div>
             </div>
           )}
+
           {!empty && <div class="scroll-edge-top" aria-hidden="true" />}
           {!empty && !showJump && (
             <div class="scroll-edge-bottom" aria-hidden="true" />
@@ -178,6 +197,23 @@ export function ChatThread({
             />
           )}
         </div>
+
+        {empty && runLocation && (
+          // Over the foot of the thread, taking no room, until the panel
+          // needs the whole width: then it is a row of its own, so nothing
+          // sits under it. It is the same element either way, so focus stays.
+          <div
+            class={
+              startPanel
+                ? "relative flex-none"
+                : "pointer-events-none relative z-10 h-0 flex-none"
+            }
+          >
+            <div class={startPanel ? "" : "absolute inset-x-0 bottom-0"}>
+              {runLocation}
+            </div>
+          </div>
+        )}
 
         {status === "loading" ? (
           <ComposerSkeleton />

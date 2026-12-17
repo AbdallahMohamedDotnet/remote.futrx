@@ -78,7 +78,8 @@ export function MessageList({
   onToggleWork?: () => void;
 }) {
   const { plural } = useTextFormat();
-  const { hasVisibleAssistantContent, showTurnActivity } = useTurnVisibility();
+  const { hasVisibleAssistantContent, promptTimeBefore, showTurnActivity } =
+    useTurnVisibility();
 
   const [visibleBlockCount, setVisibleBlockCount] = useState(
     INITIAL_VISIBLE_BLOCKS,
@@ -124,10 +125,8 @@ export function MessageList({
 
   // A turn's duration runs from the prompt it answers.
   const lastBlock = blocks.at(-1);
-  const promptAt = (index: number): number | undefined => {
-    const previous = blocks[index - 1];
-    return previous?.type === "user" ? previous.t : undefined;
-  };
+  const promptAt = (index: number): number | undefined =>
+    promptTimeBefore(blocks, index);
   const liveTurnShown =
     lastBlock?.type === "assistant" &&
     !lastBlock.isComplete &&
@@ -198,6 +197,9 @@ export function MessageList({
                   blockIndex === blocks.length - 1
                 }
                 streamingPresentation={streamingPresentation}
+                working={
+                  status === "streaming" && blockIndex === blocks.length - 1
+                }
                 chatId={chatId}
                 cwd={cwd}
                 onAnswerQuestion={onAnswerQuestion}
@@ -234,7 +236,11 @@ export function MessageList({
           showTurnActivity(status, blocks, locallyStartedTurn, handoff) && (
             <TurnActivity
               handoff={handoff}
-              startedAt={lastBlock?.type === "user" ? lastBlock.t : undefined}
+              startedAt={
+                lastBlock?.type === "user"
+                  ? lastBlock.t
+                  : promptAt(blocks.length)
+              }
             />
           )}
 

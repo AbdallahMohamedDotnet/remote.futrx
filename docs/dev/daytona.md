@@ -229,3 +229,43 @@ From `backend/`:
 It prints a key. In Remote, connect `http://127.0.0.1:8099` with that key. The
 fake listens on loopback only and refuses any other address. It is not part of
 the server, and the server's build does not contain it.
+
+## Running a project chat
+
+A normal chat keeps its existing execution path. To opt in, create a project
+chat with `runLocation` set to `daytona` and a supported provider (`claude` or
+`codex`). Remote checks the project membership and project permission, then
+records the HTTPS Git origin, branch and commit from the server's checkout.
+The browser cannot choose the SSH destination or supply a sandbox ID.
+
+1. The first prompt reserves a persistent sandbox under the user's limits.
+   The server binds its ID to the chat before installing anything. A later
+   turn starts or resumes that machine as needed. If someone deletes the
+   sandbox the chat history remains but the next turn fails.
+2. Remote attaches the selected provider's host-restricted Daytona secret.
+   The image needs Git, Node, npm, Bash, setsid and timeout. Its network
+   policy must allow the Git origin, npm packages and the model provider.
+   Setup clones the recorded commit into `$HOME/futrx-workspace` and installs
+   the pinned CLI. It leaves existing edits there on subsequent turns.
+3. Remote checks access again and launches the agent via the pinned SSH
+   gateway. One connection carries the agent protocol and a second monitors
+   cancellation. Losing the connection can end a turn. No local fallback runs.
+4. The sandbox detail screen provides file editing, a terminal and short-lived
+   preview links. Treat those URLs as credentials until they expire. A user
+   with terminal access can run arbitrary programs in that sandbox and use
+   the model allowance, even if the provider hides the key value.
+
+A prompt uses the committed snapshot. Push the revision first. Local changes,
+untracked files and Git credentials do not transfer. The sandbox must be able
+to fetch the origin without interactive authentication. Push work from the
+sandbox before deleting it. Deleting the chat alone leaves the sandbox and its
+charges in place.
+
+### Release checks
+
+Before enabling this for users, verify the fingerprint independently and use
+an isolated Daytona v2 project with a spending limit. Exercise both providers,
+including a second turn after pause, cancellation, a revoked project grant,
+a file saved in the sandbox and a preview after expiry. Verify the host
+checkout is unchanged. Remove test sandboxes and keys afterwards. The API
+fixture and SSH protocol tests cannot establish production gateway behavior.

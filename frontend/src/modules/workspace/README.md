@@ -10,6 +10,8 @@ The workspace shell around chats: the sidebar, command palette, search, navigati
 
 Use [`useWorkspaceContext`](hooks/useWorkspaceContext.ts) for navigation and workspace commands. [`WorkspaceLayout.tsx`](ui/layout/WorkspaceLayout.tsx) renders the sidebar and command palette around the route screens.
 
+[`DaytonaChatStarter`](state/memory/daytonaChatStarter.ts) backs `createDaytonaChat`: it creates the Daytona chat, moves the draft, opens it and then asks the server to remove the empty chat with `onlyIfEmpty`. It does that only for chats this tab created and ignores a refusal. A second call while one is running returns the same chat.
+
 [User documentation](../../../../docs/02-user-guide/02-projects-and-sidebar.md).
 
 See [Frontend guardrails](../../../../.development/guardrails/frontend/README.md) for layer rules.

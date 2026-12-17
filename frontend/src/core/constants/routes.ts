@@ -45,11 +45,20 @@ export const API_ROUTES = {
     connection: "/api/daytona/connection",
     connectionTest: "/api/daytona/connection/test",
     limits: "/api/daytona/limits",
+    chatOptions: (projectId: string) =>
+      `/api/daytona/chat-options?projectId=${encodeURIComponent(projectId)}`,
+    modelKey: (provider: string) =>
+      `/api/daytona/model-keys/${encodeURIComponent(provider)}`,
+    confirmSshHostKey: "/api/daytona/ssh-host-keys/confirm",
     sandboxes: (query: string) =>
       `/api/daytona/sandboxes${query ? `?${query}` : ""}`,
     sandbox: (id: string) => `/api/daytona/sandboxes/${encodeURIComponent(id)}`,
     sandboxAction: (id: string, action: string) =>
       `/api/daytona/sandboxes/${encodeURIComponent(id)}/${action}`,
+    workspace: (
+      id: string,
+      resource: "files" | "file" | "ports" | "terminal",
+    ) => `/api/daytona/sandboxes/${encodeURIComponent(id)}/${resource}`,
     images: "/api/daytona/images",
     usage: "/api/daytona/usage",
   },
@@ -60,6 +69,8 @@ export const API_ROUTES = {
   chats: {
     collection: "/api/chats",
     item: (id: string) => `/api/chats/${encodeURIComponent(id)}`,
+    removeEmpty: (id: string) =>
+      `/api/chats/${encodeURIComponent(id)}?onlyIfEmpty=true`,
     read: (id: string) => `/api/chats/${encodeURIComponent(id)}/read`,
     unread: (id: string) => `/api/chats/${encodeURIComponent(id)}/unread`,
     fork: (id: string) => `/api/chats/${encodeURIComponent(id)}/fork`,

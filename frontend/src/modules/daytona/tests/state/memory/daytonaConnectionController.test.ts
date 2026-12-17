@@ -12,6 +12,8 @@ const connection = (keySet: boolean): DaytonaConnection => ({
   apiUrl: "https://app.daytona.io/api",
   keySet,
   instanceId: "i-1",
+  modelKeys: [],
+  sshHostKeys: [],
 });
 const limits: DaytonaLimits = {
   enabled: true,
@@ -23,6 +25,7 @@ const limits: DaytonaLimits = {
   idleMinutes: 15,
   allowedImages: [],
   network: { blockAll: false, allowDomains: [], allowCidrs: [] },
+  sendProjectSecrets: false,
 };
 
 function setup(overrides: { connection?: () => Promise<DaytonaConnection> }) {
@@ -32,7 +35,7 @@ function setup(overrides: { connection?: () => Promise<DaytonaConnection> }) {
     {
       connection: overrides.connection ?? (async () => connection(false)),
       saveConnection: async () => connection(true),
-      deleteConnection: async () => {},
+      deleteConnection: async () => [],
       testConnection: async () => {
         throw new Error("unused");
       },
@@ -47,6 +50,9 @@ function setup(overrides: { connection?: () => Promise<DaytonaConnection> }) {
           images: [{ id: "1", name: `img-${calls.images}`, status: "ready" }],
         };
       },
+      saveModelKey: async () => {},
+      deleteModelKey: async () => {},
+      confirmSshHostKey: async () => {},
     },
     store,
     () => {

@@ -129,11 +129,12 @@ function useMarkdownRenderer() {
     useBidi();
   const { isMermaidLanguage } = useMermaidSupport();
   const { fileService } = useFile();
-  const { internalPathOpenUrl } = useWorkspaceLink();
+  const { internalPathOpenUrl, withheld } = useWorkspaceLink();
   const { findImageSyntaxAt } = useExtractImageSyntax();
   const renderInline = createInlineRenderer({
     fileService,
     internalPathOpenUrl,
+    withheld,
     findImageSyntaxAt,
     hasLtrText,
     isRtlText,

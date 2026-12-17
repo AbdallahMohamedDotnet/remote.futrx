@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
-export function useDragUpload(onFiles: (files: File[]) => void) {
+/**
+ * Files dropped on the chat. When `enabled` is false the drop is still taken
+ * (so the browser does not open the file) but nothing is uploaded or shown.
+ */
+export function useDragUpload(
+  onFiles: (files: File[]) => void,
+  enabled = true,
+) {
   const [dragging, setDragging] = useState(false);
   const dropRef = useRef<HTMLDivElement>(null);
   const dragCounter = useRef(0);
@@ -17,14 +24,14 @@ export function useDragUpload(onFiles: (files: File[]) => void) {
       if (!hasFiles(event)) return;
       event.preventDefault();
       dragCounter.current++;
-      setDragging(overChat(event));
+      setDragging(enabled && overChat(event));
     }
 
     function onDragOver(event: DragEvent) {
       if (!hasFiles(event)) return;
       event.preventDefault();
       const inside = overChat(event);
-      setDragging(inside);
+      setDragging(enabled && inside);
       event.dataTransfer!.dropEffect = inside ? "copy" : "none";
     }
 
@@ -41,7 +48,7 @@ export function useDragUpload(onFiles: (files: File[]) => void) {
       event.preventDefault();
       dragCounter.current = 0;
       setDragging(false);
-      if (files.length && overChat(event)) onFiles(files);
+      if (enabled && files.length && overChat(event)) onFiles(files);
     }
 
     window.addEventListener("dragenter", onDragEnter);
@@ -54,7 +61,7 @@ export function useDragUpload(onFiles: (files: File[]) => void) {
       window.removeEventListener("dragleave", onDragLeave);
       window.removeEventListener("drop", onDrop);
     };
-  }, [onFiles]);
+  }, [onFiles, enabled]);
 
   return { dragging, dropRef };
 }

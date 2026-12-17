@@ -28,6 +28,16 @@ export function createChatComposerSessionStore(
         persist(storage, drafts, state.promptQueues);
         return { drafts };
       }),
+    moveDraft: (fromChatId, toChatId) =>
+      set((state) => {
+        const text = state.drafts.get(fromChatId);
+        if (!text || fromChatId === toChatId) return state;
+        const drafts = new Map(state.drafts);
+        drafts.delete(fromChatId);
+        drafts.set(toChatId, text);
+        persist(storage, drafts, state.promptQueues);
+        return { drafts };
+      }),
     setQueuedPrompts: (chatId, prompts) =>
       set((state) => {
         const promptQueues = new Map(state.promptQueues);

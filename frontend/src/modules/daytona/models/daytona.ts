@@ -49,6 +49,36 @@ export interface DaytonaStatus {
   can: DaytonaCan;
 }
 
+export type ModelKeyProvider = "anthropic" | "openai";
+
+/** A shared model key chats in Daytona run on; the key itself is never read back. */
+export interface DaytonaModelKey {
+  provider: ModelKeyProvider;
+  keySet: boolean;
+  /** Last characters of the saved key. */
+  keyHint?: string;
+  updatedAt?: number;
+}
+
+export type SshHostKeyStatus = "confirmed" | "pending" | "changed";
+
+/** A gateway's SSH host key, usable only once an administrator confirmed it. */
+export interface DaytonaSshHostKey {
+  host: string;
+  port: number;
+  fingerprint: string;
+  /** The confirmed fingerprint a changed key replaced. */
+  previousFingerprint?: string;
+  status: SshHostKeyStatus;
+}
+
+/** What a host key confirmation names: exactly what was shown. */
+export interface SshHostKeyConfirmation {
+  host: string;
+  port: number;
+  fingerprint: string;
+}
+
 export interface DaytonaConnection {
   apiUrl: string;
   projectId?: string;
@@ -57,6 +87,8 @@ export interface DaytonaConnection {
   keyHint?: string;
   instanceId: string;
   checkedAt?: number;
+  modelKeys: DaytonaModelKey[];
+  sshHostKeys: DaytonaSshHostKey[];
 }
 
 /** Only what changed: the key is write-only and never read back. */
@@ -90,6 +122,8 @@ export interface DaytonaLimits {
   idleMinutes: number;
   allowedImages: string[];
   network: DaytonaNetworkPolicy;
+  /** Whether chats in Daytona receive their project's secrets. */
+  sendProjectSecrets: boolean;
 }
 
 export interface DaytonaImage {
@@ -124,3 +158,30 @@ export interface CreateSandboxRequest {
 
 /** What the sandbox list needs to know about the section a user is in. */
 export type DaytonaSection = "sandboxes" | "images" | "usage" | "connection";
+
+/** What a project chat can start in Daytona, and what it would run on. */
+export interface DaytonaChatProvider {
+  id: string;
+  available: boolean;
+  reason?: string;
+}
+
+export interface DaytonaChatRepository {
+  origin: string;
+  branch: string;
+  commit: string;
+  /** Changes that are not committed. */
+  dirty: boolean;
+  /** Commits that are not pushed. */
+  unpushed: boolean;
+  /** Why the repository cannot be cloned in the sandbox. */
+  problem?: string;
+}
+
+export interface DaytonaChatOptions {
+  available: boolean;
+  reason?: string;
+  providers: DaytonaChatProvider[];
+  repository: DaytonaChatRepository;
+  sendsProjectSecrets: boolean;
+}

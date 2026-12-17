@@ -1,6 +1,7 @@
 import type { ChatMessageBlock } from "@/modules/chat/models/chatMessage.ts";
 import { AssistantMessage } from "@/modules/chat/ui/messages/AssistantMessage.tsx";
 import { ErrorMessage } from "@/modules/chat/ui/messages/ErrorMessage.tsx";
+import { SetupProgress } from "@/modules/chat/ui/messages/SetupProgress.tsx";
 import { UserMessage } from "@/modules/chat/ui/messages/UserMessage.tsx";
 import type { ChatInteractionResponder } from "@/modules/chat/models/chatInteraction.ts";
 
@@ -8,6 +9,7 @@ export function MessageBlock({
   block,
   hydratedPartIndex,
   streaming,
+  working = false,
   chatId,
   cwd,
   onAnswerQuestion,
@@ -21,6 +23,8 @@ export function MessageBlock({
   block: ChatMessageBlock;
   hydratedPartIndex?: number;
   streaming: boolean;
+  /** The run is still going and this is the newest block. */
+  working?: boolean;
   chatId?: string;
   cwd?: string;
   onAnswerQuestion?: (text: string) => boolean;
@@ -42,6 +46,10 @@ export function MessageBlock({
         onRewind={onRewind}
       />
     );
+  }
+
+  if (block.type === "setup") {
+    return <SetupProgress block={block} working={working} />;
   }
 
   if (block.type === "error") {

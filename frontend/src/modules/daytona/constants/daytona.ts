@@ -171,3 +171,9 @@ export const TOUCH_TARGET = "[@media(pointer:coarse)]:min-h-10";
 
 export const INPUT_CLASS =
   "w-full min-h-9 rounded-control border border-line bg-inset px-3 text-[13px] text-ink-100 placeholder:text-ink-500 focus:outline-none focus:border-accent-blue focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent-blue disabled:opacity-50 aria-[invalid=true]:border-accent-red/60 [@media(pointer:coarse)]:min-h-10";
+
+/** The providers a model key can be saved for, in the order they are shown. */
+export const MODEL_KEY_PROVIDERS = [
+  { provider: "anthropic", label: "Anthropic", agent: "Claude Code" },
+  { provider: "openai", label: "OpenAI", agent: "Codex" },
+] as const;

@@ -1,6 +1,8 @@
 import type { ChatFind } from "@/modules/chat/hooks/useChatFind.ts";
 import type { ComponentChildren } from "preact";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
+import { DaytonaMarker } from "@/modules/chat/ui/header/DaytonaMarker.tsx";
 import { Menu, Search } from "@/core/ui/icons.tsx";
 import { ProjectIcon } from "@/modules/projects/ui/ProjectIcon.tsx";
 import { ProjectStatusDot } from "@/modules/projects/ui/ProjectStatusDot.tsx";
@@ -21,8 +23,11 @@ export function ThreadHeader({
   actions?: ComponentChildren;
   onHamburger: () => void;
 }) {
+  const runLocation = useRunLocation(chat);
   return (
-    <header class="codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5">
+    <header
+      class={`codex-header top-chrome mobile-fixed-header z-20 flex min-h-[3.25rem] flex-none items-center gap-2 px-4 pb-2 md:px-5${runLocation.daytona ? " relative" : ""}`}
+    >
       <button
         type="button"
         onClick={onHamburger}
@@ -60,6 +65,9 @@ export function ThreadHeader({
         >
           {chat.title || "Untitled chat"}
         </h1>
+        {runLocation.daytona && (
+          <DaytonaMarker sandboxPath={runLocation.sandboxPath} />
+        )}
       </div>
 
       <button

@@ -49,6 +49,16 @@ export function internalPathOpenUrl(
   );
 }
 
+/** Whether a link names a file in a project's workspace folder. */
+export function isWorkspacePath(href: string): boolean {
+  const path = normalizeAbsolutePath(
+    splitLineReference(stripPathSuffix(href)).path,
+  );
+  return (
+    !!path && (isContainerWorkspacePath(path) || isHostWorkspacePath(path))
+  );
+}
+
 function downloadUrl(chatId: string | undefined, path: string): string | null {
   if (!chatId || !path.startsWith("/workspace/")) return null;
   const relativePath = path.slice("/workspace/".length);

@@ -5,12 +5,14 @@ export function SendControls({
   hasContent,
   canSend,
   disconnected,
+  blockedReason,
   onCancel,
 }: {
   streaming: boolean;
   hasContent: boolean;
   canSend: boolean;
   disconnected: boolean;
+  blockedReason?: string;
   onCancel: () => void;
 }) {
   // While the agent works the primary button is Stop. Typing a follow-up
@@ -36,15 +38,22 @@ export function SendControls({
           disabled={!canSend}
           class="codex-send-button pressable grid h-9 w-9 flex-none place-items-center rounded-full
                  hover:brightness-110"
-          aria-label={streaming ? "Queue prompt" : "Send"}
+          aria-label={
+            blockedReason
+              ? `Send. ${blockedReason}`
+              : streaming
+                ? "Queue prompt"
+                : "Send"
+          }
           title={
-            canSend
+            blockedReason ||
+            (canSend
               ? streaming
                 ? "Queue prompt"
                 : "Send"
               : disconnected
                 ? "Connecting"
-                : "Send"
+                : "Send")
           }
         >
           {streaming ? <Clock class="h-4 w-4" /> : <ArrowUp class="h-4 w-4" />}

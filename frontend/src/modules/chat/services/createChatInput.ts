@@ -55,6 +55,32 @@ export function createChatInput(
 }
 
 /**
+ * The payload for a project chat that runs in Daytona. It carries no account:
+ * the agent runs on a shared key. Model, mode, effort and tier belong to a
+ * provider, so they are kept only when the saved project preferences are for
+ * the same one. The saved preferences themselves are never changed.
+ */
+export function createDaytonaChatInput(
+  settings: Pick<UserSettings, "projectChat">,
+  projectId: string,
+  provider: string,
+): CreateChatInput {
+  const saved = settings.projectChat;
+  const same = saved.provider === provider;
+  return {
+    projectId,
+    provider,
+    runLocation: "daytona",
+    model: same ? saved.model : "",
+    mode: same ? saved.mode : "",
+    reasoningEffort: same ? saved.reasoningEffort : "",
+    serviceTier: same ? saved.serviceTier : "",
+    approvalPolicy: saved.approvalPolicy,
+    sandboxPolicy: saved.sandboxPolicy,
+  };
+}
+
+/**
  * The saved preferences when their provider is usable (or status is not
  * known yet); otherwise the same preferences moved to a usable provider. The
  * model, effort and tier belong to a provider, so they come from the recent

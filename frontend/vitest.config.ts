@@ -8,6 +8,9 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  // tsconfig keeps JSX as is for the build; tests that render a component
+  // need it compiled.
+  oxc: { jsx: { runtime: "automatic", importSource: "preact" } },
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx,mjs}"],

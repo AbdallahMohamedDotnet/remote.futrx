@@ -13,6 +13,7 @@ const limits = (overrides: Partial<DaytonaLimits> = {}): DaytonaLimits => ({
   idleMinutes: 15,
   allowedImages: [],
   network: { blockAll: false, allowDomains: [], allowCidrs: [] },
+  sendProjectSecrets: false,
   ...overrides,
 });
 
@@ -76,4 +77,12 @@ test("suggestions skip listed images and adding appends one line", () => {
   const draft = { ...service.toDraft(limits()), allowedImages: "a" };
   assert.deepEqual(service.unlistedImages(draft, ["a", "b", "b"]), ["b"]);
   assert.equal(service.withImage(draft, "b").allowedImages, "a\nb");
+});
+
+test("sending project secrets is saved and counts as a change", () => {
+  const saved = limits();
+  const draft = { ...service.toDraft(saved), sendProjectSecrets: true };
+  assert.equal(service.toDraft(saved).sendProjectSecrets, false);
+  assert.equal(service.isDirty(draft, saved), true);
+  assert.equal(service.toLimits(draft, saved)?.sendProjectSecrets, true);
 });

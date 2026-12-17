@@ -13,6 +13,7 @@ import type {
 import type { RegisteredSkill } from "@/modules/chat/models/skill.ts";
 import type { Attachment } from "@/modules/chat/models/upload.ts";
 import { useCommandQuery } from "@/modules/chat/hooks/useCommandPalette.ts";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
 import { useComposerAgentCapabilities } from "@/modules/chat/hooks/useComposerAgentCapabilities.ts";
 import { useAuthContext } from "@/modules/auth/hooks/useAuthContext.ts";
 import { useIsNarrow } from "@/core/hooks/useIsNarrow.ts";
@@ -65,6 +66,10 @@ export interface ChatComposerProps {
   onRemoveAttachment: (id: string) => void;
   onSelectSkill: (skill: RegisteredSkill) => void;
   onRemoveSelectedSkill: (skill: SelectedSkill) => void;
+  /** While set, nothing is sent from here and the send button says why. */
+  sendBlockedReason?: string;
+  /** "daytona" when the agent runs in a sandbox rather than on this server. */
+  runLocation?: "daytona";
 }
 
 export function ChatComposer({
@@ -93,7 +98,10 @@ export function ChatComposer({
   onRemoveAttachment,
   onSelectSkill,
   onRemoveSelectedSkill,
+  sendBlockedReason,
+  runLocation: location,
 }: ChatComposerProps) {
+  const rules = useRunLocation({ runLocation: location });
   const { agentAuth } = useAuthContext();
   const capabilityState = useComposerAgentCapabilities({
     projectId,
@@ -103,6 +111,7 @@ export function ChatComposer({
     reasoningEffort: preferences.reasoningEffort,
     serviceTier: preferences.serviceTier,
     actions: preferenceActions,
+    sharedKey: rules.daytona,
   });
   const {
     providerOptions,
@@ -130,14 +139,22 @@ export function ChatComposer({
   const hasContent =
     text.trim().length > 0 ||
     attachments.some((attachment) => attachment.serverPath);
-  const canSend = !uploading && !disconnected && hasContent;
+  const canSend =
+    !uploading && !disconnected && hasContent && !sendBlockedReason;
+  const send = sendBlockedReason ? () => {} : onSend;
   const providerLabel =
     providerOptions.find((option) => option.value === preferences.provider)
       ?.label || providerDisplayLabel(preferences.provider);
   const modelLabel =
     modelOptions.find((option) => option.value === preferences.model)?.label ||
     modelShortLabel(preferences.model);
-  const providerAccounts = agentAuth.providers.find(
+  // A chat in Daytona offers only its own provider, and none of the person's
+  // accounts: it runs on a shared key, whoever is signed in.
+  const authProviders = rules.agentSwitching ? agentAuth.providers : [];
+  const pickerProviders = rules.agentSwitching
+    ? providerOptions
+    : providerOptions.filter((option) => option.value === preferences.provider);
+  const providerAccounts = authProviders.find(
     (entry) => entry.provider === preferences.provider,
   )?.status.accounts;
   const effectiveAccountId =
@@ -149,6 +166,7 @@ export function ChatComposer({
     .filter(Boolean)
     .join(" · ");
   const skillsEnabled =
+    rules.skills &&
     capabilityState.providerCapabilities?.features?.skills !== "none";
   const selectedModelCapability =
     capabilityState.providerCapabilities?.models.find(
@@ -206,7 +224,7 @@ export function ChatComposer({
           <BackgroundTasks chatId={chatId} tasks={background.tasks} />
         )}
         <SelectedSkillChips
-          skills={selectedSkills}
+          skills={rules.skills ? selectedSkills : []}
           onRemove={onRemoveSelectedSkill}
         />
         <QueuedPromptList
@@ -228,7 +246,7 @@ export function ChatComposer({
           <form
             onSubmit={(event) => {
               event.preventDefault();
-              onSend();
+              send();
             }}
             class="codex-composer-form composer-form flex flex-col px-3 pt-2.5"
           >
@@ -241,78 +259,91 @@ export function ChatComposer({
               onTextChange={command.edit}
               onDismissSuggestions={command.dismiss}
               onPaste={onPaste}
-              onSend={onSend}
+              onSend={send}
               onKeyDown={handleCommandKeyDown}
             />
 
             <div class="codex-composer-control-deck flex min-w-0 items-center gap-1.5 pt-1.5">
               {/* Outside the md-only wrapper below, so a contributed action is
                 reachable on a phone too. */}
-              <ExtensionSlot
-                name={EXTENSION_SLOTS.composerActions}
-                projectId={projectId}
-              />
+              {rules.composerExtensions && (
+                <ExtensionSlot
+                  name={EXTENSION_SLOTS.composerActions}
+                  projectId={projectId}
+                />
+              )}
 
               {/* Beside an open pane this wraps as two whole groups, agent then
                 execution, never control by control. */}
-              <div class="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
-                <ComposerAgentControls
-                  projectId={projectId}
-                  model={preferences.model}
-                  provider={preferences.provider}
-                  accountId={preferences.accountId}
-                  authProviders={agentAuth.providers}
-                  streaming={streaming}
-                  providerOptions={providerOptions}
-                  modelOptions={modelOptions}
-                  modelsLoading={modelsLoading}
-                  modelsRefreshing={refreshing}
-                  modelError={capabilityNotice}
-                  selectedSkills={selectedSkills}
-                  loadedSkills={loadedSkills}
-                  providerLabel={providerLabel}
-                  skillsEnabled={skillsEnabled}
-                  onSelectSkill={onSelectSkill}
-                  onAgentChange={preferenceActions.changeAgent}
-                  onRefreshModels={refreshCapabilities}
-                />
-                {hasExecutionControls && (
-                  <ComposerExecutionControls
-                    preferences={preferences}
-                    preferenceActions={preferenceActions}
-                    streaming={streaming}
-                    reasoningEffortOptions={reasoningEffortOptions}
-                    serviceTierOptions={serviceTierOptions}
-                    modeOptions={modeOptions}
-                    supportsExecutionPolicies={supportsExecutionPolicies}
-                  />
-                )}
-              </div>
+              {sendBlockedReason ? (
+                <p class="min-w-0 flex-1 truncate text-[12.5px] text-ink-300">
+                  {sendBlockedReason}
+                </p>
+              ) : (
+                <>
+                  <div class="hidden min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1 md:flex">
+                    <ComposerAgentControls
+                      projectId={projectId}
+                      model={preferences.model}
+                      provider={preferences.provider}
+                      accountId={preferences.accountId}
+                      authProviders={authProviders}
+                      streaming={streaming}
+                      providerOptions={pickerProviders}
+                      modelOptions={modelOptions}
+                      modelsLoading={modelsLoading}
+                      modelsRefreshing={refreshing}
+                      modelError={capabilityNotice}
+                      selectedSkills={selectedSkills}
+                      loadedSkills={loadedSkills}
+                      providerLabel={providerLabel}
+                      skillsEnabled={skillsEnabled}
+                      onSelectSkill={onSelectSkill}
+                      onAgentChange={preferenceActions.changeAgent}
+                      onRefreshModels={refreshCapabilities}
+                    />
+                    {hasExecutionControls && (
+                      <ComposerExecutionControls
+                        preferences={preferences}
+                        preferenceActions={preferenceActions}
+                        streaming={streaming}
+                        reasoningEffortOptions={reasoningEffortOptions}
+                        serviceTierOptions={serviceTierOptions}
+                        modeOptions={modeOptions}
+                        supportsExecutionPolicies={supportsExecutionPolicies}
+                      />
+                    )}
+                  </div>
 
-              <button
-                type="button"
-                onClick={toggleMobileSettings}
-                class={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
+                  <button
+                    type="button"
+                    onClick={toggleMobileSettings}
+                    class={`codex-mobile-settings-trigger flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-control px-2 text-left transition md:hidden
                       ${mobileSettingsOpen ? "bg-accent-blue/[0.14] text-accent-blue" : "text-ink-300 hover:bg-tint-strong"}`}
-                aria-label={`${mobileSettingsOpen ? "Hide" : "Show"} composer settings. ${settingsSummary}`}
-                aria-controls="mobile-composer-settings"
-                aria-expanded={mobileSettingsOpen}
-              >
-                <ProviderIcon provider={preferences.provider} />
-                <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
-                  {settingsSummary}
-                </span>
-                <ChevronDown
-                  class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
-                  aria-hidden="true"
-                />
-              </button>
+                    aria-label={`${mobileSettingsOpen ? "Hide" : "Show"} composer settings. ${settingsSummary}`}
+                    aria-controls="mobile-composer-settings"
+                    aria-expanded={mobileSettingsOpen}
+                  >
+                    <ProviderIcon provider={preferences.provider} />
+                    <span class="min-w-0 flex-1 truncate text-[12px] font-medium">
+                      {settingsSummary}
+                    </span>
+                    <ChevronDown
+                      class={`h-3 w-3 flex-none transition-transform ${mobileSettingsOpen ? "rotate-180" : ""}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </>
+              )}
 
               <AttachButton
                 fileInputRef={fileInputRef}
                 uploading={uploading}
                 disconnected={disconnected}
                 unsupported={attachmentsUnsupported}
+                blockedReason={
+                  sendBlockedReason ?? rules.attachReason ?? undefined
+                }
                 onFilesSelected={onFilesSelected}
               />
 
@@ -321,6 +352,7 @@ export function ChatComposer({
                 hasContent={hasContent}
                 canSend={canSend}
                 disconnected={disconnected}
+                blockedReason={sendBlockedReason}
                 onCancel={onCancel}
               />
             </div>
@@ -341,9 +373,9 @@ export function ChatComposer({
                 model={preferences.model}
                 provider={preferences.provider}
                 accountId={preferences.accountId}
-                authProviders={agentAuth.providers}
+                authProviders={authProviders}
                 streaming={streaming}
-                providerOptions={providerOptions}
+                providerOptions={pickerProviders}
                 modelOptions={modelOptions}
                 modelsLoading={modelsLoading}
                 modelsRefreshing={refreshing}

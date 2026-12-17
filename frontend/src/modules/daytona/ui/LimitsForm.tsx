@@ -189,6 +189,46 @@ export function LimitsForm({ settings }: { settings: ConnectionSettings }) {
           )}
         </div>
 
+        <div class="space-y-2 rounded-md border border-line p-3">
+          <label class="flex items-start gap-3 text-[13px] text-ink-100">
+            <button
+              type="button"
+              role="switch"
+              aria-label="Send project secrets to Daytona"
+              aria-checked={draft.sendProjectSecrets}
+              disabled={busy}
+              onClick={() =>
+                set({ sendProjectSecrets: !draft.sendProjectSecrets })
+              }
+              class={`relative mt-0.5 h-6 w-11 flex-none rounded-full transition-colors disabled:opacity-40 ${
+                draft.sendProjectSecrets ? "bg-accent-blue" : "bg-ink-500"
+              }`}
+            >
+              <span
+                class={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full transition-transform ${
+                  draft.sendProjectSecrets
+                    ? "translate-x-5 bg-on-accent"
+                    : "bg-white"
+                }`}
+              />
+            </button>
+            <span>
+              Send project secrets to Daytona
+              {!draft.sendProjectSecrets && (
+                <span class="block text-xs text-ink-400">
+                  Chats in Daytona get none of the project's secrets.
+                </span>
+              )}
+            </span>
+          </label>
+          {draft.sendProjectSecrets && (
+            <DaytonaNotice tone="warning">
+              Every chat in Daytona will receive its project's secrets. Anything
+              running in the sandbox can read them, and they leave this server.
+            </DaytonaNotice>
+          )}
+        </div>
+
         {settings.errors.limits && (
           <DaytonaNotice tone="error">{settings.errors.limits}</DaytonaNotice>
         )}

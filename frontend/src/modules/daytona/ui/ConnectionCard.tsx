@@ -163,7 +163,25 @@ export function ConnectionCard({ settings }: { settings: ConnectionSettings }) {
       {settings.errors.disconnect && (
         <DaytonaNotice tone="error">{settings.errors.disconnect}</DaytonaNotice>
       )}
-      {notice && <DaytonaNotice tone="info">{notice.text}</DaytonaNotice>}
+      {notice &&
+        (notice.section === "disconnect" &&
+        settings.remainingSecrets.length > 0 ? (
+          <DaytonaNotice tone="warning">
+            <p>
+              Disconnected. These secrets could not be deleted in Daytona.
+              Delete them there:
+            </p>
+            <ul class="mt-1 list-disc ps-5">
+              {settings.remainingSecrets.map((name) => (
+                <li key={name} class="break-all font-mono">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          </DaytonaNotice>
+        ) : (
+          <DaytonaNotice tone="info">{notice.text}</DaytonaNotice>
+        ))}
       {test &&
         (test.ok ? (
           <DaytonaNotice tone="info">

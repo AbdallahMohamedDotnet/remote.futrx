@@ -16,6 +16,9 @@ export function createDaytonaConnectionStore() {
       errors: {},
       notice: null,
       test: null,
+      activeRow: null,
+      remainingSecrets: [],
+      rowErrors: {},
       patch: (partial) => set(partial),
     }),
   );

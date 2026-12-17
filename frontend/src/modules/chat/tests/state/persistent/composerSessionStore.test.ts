@@ -72,3 +72,14 @@ test("store works without any storage backend", () => {
     { id: "q1", text: "queued" },
   ]);
 });
+
+test("moving a draft carries the latest text over and leaves none behind", () => {
+  const store = createChatComposerSessionStore(null);
+  store.getState().setDraft("old", "first");
+  store.getState().setDraft("old", "first, then more");
+  store.getState().moveDraft("old", "new");
+  assert.equal(store.getState().drafts.get("new"), "first, then more");
+  assert.equal(store.getState().drafts.has("old"), false);
+  store.getState().moveDraft("missing", "other");
+  assert.equal(store.getState().drafts.has("other"), false);
+});

@@ -21,10 +21,22 @@ import { useChatJumpRequest } from "@/modules/chat/hooks/useChatJumpRequest.ts";
 import { useChatPreferences } from "@/modules/chat/hooks/useChatPreferences.ts";
 import { useAgentCapabilities } from "@/modules/chat/hooks/useAgentCapabilities.ts";
 
+import { useDaytonaChatChoice } from "@/modules/daytona/hooks/useDaytonaChatChoice.ts";
+import { DaytonaStartPanel } from "@/modules/daytona/ui/DaytonaStartPanel.tsx";
+import { RunLocationChoice } from "@/modules/daytona/ui/RunLocationChoice.tsx";
+import { providerDisplayLabel } from "@/modules/chat/constants/chat.ts";
+import { useThreadEmpty } from "@/modules/chat/hooks/useThreadEmpty.ts";
+import { useUserSettingsContext } from "@/modules/settings/hooks/useUserSettingsContext.ts";
+import { useWorkspaceCommands } from "@/modules/workspace/hooks/useWorkspaceCommands.ts";
+import { WorkspaceFilesScope } from "@/core/providers/WorkspaceFilesScope.tsx";
+import { useRunLocation } from "@/modules/chat/hooks/useRunLocation.ts";
+import { useSandboxIdRefresh } from "@/modules/chat/hooks/useSandboxIdRefresh.ts";
 import { useChatReadMarker } from "@/modules/chat/hooks/useChatReadMarker.ts";
 import { useDismissShortcut } from "@/core/hooks/useDismissShortcut.ts";
 import { useChatRunFinishedEvent } from "@/modules/chat/hooks/useChatRunFinishedEvent.ts";
 import { SurfaceLauncher } from "@/modules/chat/ui/surfaces/SurfaceLauncher.tsx";
+
+const NO_DRAWERS: ReturnType<typeof useExtensionDrawers> = [];
 
 export function ChatContainer({
   chat,
@@ -85,6 +97,31 @@ export function ChatContainer({
   const project = projects.find(
     (candidate) => candidate.id === displayMeta.projectId,
   );
+  const threadEmpty = useThreadEmpty({
+    status: background.waiting ? "ready" : status,
+    blockCount: blocks.length,
+    hasOlder,
+    hasNewer,
+    error,
+  });
+  const runLocation = useRunLocation(displayMeta);
+  useSandboxIdRefresh({
+    enabled: runLocation.daytona,
+    blocks,
+    knownSandboxId: displayMeta.sandboxId,
+    refreshMeta,
+  });
+  const { settings } = useUserSettingsContext();
+  const workspaceCommands = useWorkspaceCommands();
+  // Only an empty project chat on this server offers to run in Daytona.
+  const daytonaChoice = useDaytonaChatChoice({
+    chatId: chat.id,
+    projectId: displayMeta.projectId,
+    enabled: !!displayMeta.projectId && !runLocation.daytona && threadEmpty,
+    savedProvider: settings.projectChat.provider,
+    labelOf: providerDisplayLabel,
+    createDaytonaChat: workspaceCommands.createDaytonaChat,
+  });
   const composer = useChatComposerController({
     chatId: chat.id,
     eventCount,
@@ -98,6 +135,8 @@ export function ChatContainer({
     refreshMeta,
     attachmentBasePath,
     projectId: displayMeta.projectId,
+    sendBlockedReason: daytonaChoice?.composerBlockedReason,
+    uploadsEnabled: runLocation.attachReason === null,
   });
   const drawers = useChatDrawerController({ chatId: chat.id });
   const extensionDrawerTarget = {
@@ -105,7 +144,11 @@ export function ChatContainer({
     projectId: displayMeta.projectId,
     cwd: displayMeta.cwd,
   };
-  const extensionDrawers = useExtensionDrawers(extensionDrawerTarget);
+  // A chat in Daytona has none of this server's copy of the project to show.
+  const availableDrawers = useExtensionDrawers(extensionDrawerTarget);
+  const extensionDrawers = runLocation.applicationSurfaces
+    ? availableDrawers
+    : NO_DRAWERS;
   // A drawer whose application was uninstalled while it was open is closed.
   const openExtensionDrawer = extensionDrawers.find(
     (drawer) => drawer.id === drawers.extensionDrawerId,
@@ -170,6 +213,7 @@ export function ChatContainer({
     projectId: displayMeta.projectId,
     cwd: displayMeta.cwd,
     status,
+    enabled: runLocation.projectFolderEvents,
   });
   const [launcherRequested, setLauncherRequested] = useState(false);
   const hasSurfaces = extensionDrawers.length > 0;
@@ -295,86 +339,105 @@ export function ChatContainer({
     onRemoveAttachment: composer.upload.removeAttachment,
     onSelectSkill: preferences.selectSkill,
     onRemoveSelectedSkill: preferences.removeSelectedSkill,
+    sendBlockedReason: daytonaChoice?.composerBlockedReason,
+    runLocation: displayMeta.runLocation,
   };
 
   return (
-    <div class="relative flex-1 h-full min-h-0 overflow-hidden">
-      <div
-        class="flex h-full min-h-0 w-full overflow-hidden"
-        data-extension-open={docked}
-      >
+    <WorkspaceFilesScope enabled={runLocation.workspaceFiles}>
+      <div class="relative flex-1 h-full min-h-0 overflow-hidden">
         <div
-          ref={composer.drag.dropRef}
-          class="workspace-chat min-w-0 flex-1 h-full"
-          data-pane-open={!!activePane}
+          class="flex h-full min-h-0 w-full overflow-hidden"
+          data-extension-open={docked}
         >
-          <ChatThread
-            find={find}
-            chat={displayMeta}
-            blocks={blocks}
-            hydratedTextPart={hydratedTextPart}
-            hasOlder={hasOlder}
-            loadingOlder={loadingOlder}
-            status={background.waiting ? "ready" : status}
-            locallyStartedTurn={locallyStartedTurn}
-            handoff={handoff}
-            streamingPresentation={streamingPresentation}
-            error={error}
-            composer={composerView}
-            showJump={composer.scroll.showJump || hasNewer}
-            scrollRef={composer.scroll.scrollRef}
-            contentRef={composer.scroll.contentRef}
-            bottomRef={composer.scroll.bottomRef}
-            onHamburger={onHamburger}
-            onScroll={composer.scroll.onScroll}
-            onJumpToBottom={() => void jumpToLatest()}
-            onAnswerQuestion={composer.handleAnswerQuestion}
-            onRespondInteraction={respondInteraction}
-            onLoadOlder={loadOlder}
-            hasNewer={hasNewer}
-            loadingNewer={loadingNewer}
-            onLoadNewer={loadNewerMessages}
-            revealT={revealT}
-            onRewind={composer.handleRewind}
-            projectName={project?.name}
-            projectStatus={project?.status}
-            actions={
-              <WorkspaceActions
-                find={find}
-                {...workspaceActions}
-                orientation="horizontal"
-              />
-            }
-            onToggleWork={composer.scroll.preservePositionOnToggle}
-            onPickStarter={(prompt) => {
-              composer.setText(prompt);
-              requestAnimationFrame(() => {
-                const textarea = composer.textareaRef.current;
-                textarea?.focus();
-                textarea?.setSelectionRange(prompt.length, prompt.length);
-              });
-            }}
-          />
+          <div
+            ref={composer.drag.dropRef}
+            class="workspace-chat min-w-0 flex-1 h-full"
+            data-pane-open={!!activePane}
+          >
+            <ChatThread
+              find={find}
+              chat={displayMeta}
+              blocks={blocks}
+              hydratedTextPart={hydratedTextPart}
+              hasOlder={hasOlder}
+              loadingOlder={loadingOlder}
+              status={background.waiting ? "ready" : status}
+              locallyStartedTurn={locallyStartedTurn}
+              handoff={handoff}
+              streamingPresentation={streamingPresentation}
+              error={error}
+              composer={composerView}
+              showJump={composer.scroll.showJump || hasNewer}
+              scrollRef={composer.scroll.scrollRef}
+              contentRef={composer.scroll.contentRef}
+              bottomRef={composer.scroll.bottomRef}
+              onHamburger={onHamburger}
+              onScroll={composer.scroll.onScroll}
+              onJumpToBottom={() => void jumpToLatest()}
+              onAnswerQuestion={composer.handleAnswerQuestion}
+              onRespondInteraction={respondInteraction}
+              onLoadOlder={loadOlder}
+              hasNewer={hasNewer}
+              loadingNewer={loadingNewer}
+              onLoadNewer={loadNewerMessages}
+              revealT={revealT}
+              onRewind={composer.handleRewind}
+              runLocation={
+                daytonaChoice && <RunLocationChoice choice={daytonaChoice} />
+              }
+              startPanel={
+                daytonaChoice?.location === "daytona" ? (
+                  <DaytonaStartPanel
+                    choice={daytonaChoice}
+                    hasExtras={
+                      composer.upload.attachments.length > 0 ||
+                      selectedSkills.length > 0
+                    }
+                  />
+                ) : undefined
+              }
+              projectName={project?.name}
+              projectStatus={project?.status}
+              actions={
+                <WorkspaceActions
+                  find={find}
+                  {...workspaceActions}
+                  applicationActions={runLocation.applicationSurfaces}
+                  orientation="horizontal"
+                />
+              }
+              onToggleWork={composer.scroll.preservePositionOnToggle}
+              onPickStarter={(prompt) => {
+                composer.setText(prompt);
+                requestAnimationFrame(() => {
+                  const textarea = composer.textareaRef.current;
+                  textarea?.focus();
+                  textarea?.setSelectionRange(prompt.length, prompt.length);
+                });
+              }}
+            />
+          </div>
+          {hasSurfaces && (
+            <SurfaceLauncher
+              open={surfacesOpen}
+              surfaces={surfaces}
+              onClose={() => setLauncherRequested(false)}
+            />
+          )}
+          {extensionDrawers.map((drawer) => (
+            <ExtensionDrawer
+              key={drawer.id}
+              drawer={drawer}
+              target={extensionDrawerTarget}
+              projectSlug={project?.slug}
+              open={drawer === openExtensionDrawer}
+              onClose={drawers.closeExtensionDrawer}
+            />
+          ))}
         </div>
-        {hasSurfaces && (
-          <SurfaceLauncher
-            open={surfacesOpen}
-            surfaces={surfaces}
-            onClose={() => setLauncherRequested(false)}
-          />
-        )}
-        {extensionDrawers.map((drawer) => (
-          <ExtensionDrawer
-            key={drawer.id}
-            drawer={drawer}
-            target={extensionDrawerTarget}
-            projectSlug={project?.slug}
-            open={drawer === openExtensionDrawer}
-            onClose={drawers.closeExtensionDrawer}
-          />
-        ))}
+        <MediaViewerOverlay />
       </div>
-      <MediaViewerOverlay />
-    </div>
+    </WorkspaceFilesScope>
   );
 }

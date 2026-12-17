@@ -1,7 +1,10 @@
 import { resolveFileOpener } from "@/core/services/resolveFileOpener.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { internalPathOpenUrl } from "@/modules/chat/services/workspaceLinkService.ts";
+import {
+  internalPathOpenUrl,
+  isWorkspacePath,
+} from "@/modules/chat/services/workspaceLinkService.ts";
 import { fileOpenerStore } from "@/core/state/memory/fileOpenerStore.ts";
 
 test("file links use an installed application's opener", () => {
@@ -73,4 +76,11 @@ test("the registry supplies the selecting project to a file opener", () => {
   } finally {
     dispose();
   }
+});
+
+test("workspace paths are told apart from other links", () => {
+  assert.equal(isWorkspacePath("/workspace/src/a.ts:12"), true);
+  assert.equal(isWorkspacePath("/home/me/project/workspace/a.png"), true);
+  assert.equal(isWorkspacePath("https://example.com/workspace/a"), false);
+  assert.equal(isWorkspacePath("/docs/a.md"), false);
 });

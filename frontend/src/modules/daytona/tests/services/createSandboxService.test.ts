@@ -14,6 +14,7 @@ const limits = (overrides: Partial<DaytonaLimits> = {}): DaytonaLimits => ({
   idleMinutes: 15,
   allowedImages: [],
   network: { blockAll: false, allowDomains: [], allowCidrs: [] },
+  sendProjectSecrets: false,
   ...overrides,
 });
 

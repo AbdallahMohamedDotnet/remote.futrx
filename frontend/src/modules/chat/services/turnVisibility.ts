@@ -30,6 +30,20 @@ export function showTurnActivity(
   if (handoff || locallyStartedTurn) return true;
   const last = blocks.at(-1);
   if (!last || last.type === "user") return true;
+  // While the sandbox is being prepared its own block says so; once it is
+  // ready the agent is about to answer, so the run card returns.
+  if (last.type === "setup") return last.steps.some((s) => s.step === "ready");
   if (last.type !== "assistant" || last.isComplete) return false;
   return last.parts.at(-1)?.kind !== "thinking";
+}
+
+/** When the prompt a block answers was sent, looking past setup blocks. */
+export function promptTimeBefore(
+  blocks: ChatMessageBlock[],
+  index: number,
+): number | undefined {
+  let previous = index - 1;
+  while (blocks[previous]?.type === "setup") previous--;
+  const block = blocks[previous];
+  return block?.type === "user" ? block.t : undefined;
 }

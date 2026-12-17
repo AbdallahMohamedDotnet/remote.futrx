@@ -35,6 +35,11 @@ catalog, streams, and compatibility auth routes needed to finish onboarding.
 | GET, PUT | `/api/admin/auth/google` | Read or replace Google OAuth configuration; admin only |
 | GET, PUT, DELETE | `/api/admin/email` | Read, replace, or clear the SMTP sender configuration; admin only |
 | POST | `/api/admin/email/test` | Send a test email from the configured sender; admin only |
+| GET | `/api/daytona/chat-options?projectId=…` | Check project access, provider availability, repository state and project secret sharing |
+| GET | `/api/daytona/sandboxes/{id}/files?path=/` | List one sandbox directory |
+| GET, PUT | `/api/daytona/sandboxes/{id}/file?path=/absolute` | Read or replace UTF-8 text up to 1 MiB in a JSON `content` field |
+| POST | `/api/daytona/sandboxes/{id}/ports` | Request a 60-second signed preview URL for one port |
+| GET | `/api/daytona/sandboxes/{id}/terminal` | WebSocket with binary terminal data and text JSON resize messages containing `cols` and `rows` |
 | GET | `/api/daytona/status` | Whether Daytona is connected, enabled, and reachable, and what the caller may do |
 | GET, PUT, DELETE | `/api/daytona/connection` | Read (without the key), replace, or remove the Daytona connection; removing first tries to delete the model key secrets and answers `{"remainingSecrets":[...]}`; needs `daytona.connection.manage` |
 | POST | `/api/daytona/connection/test` | Check the stored connection; the result reports failures |
@@ -171,8 +176,9 @@ Every `{id}` project route first requires admin status or project membership. Re
 
 | Method | Route | Purpose |
 | --- | --- | --- |
-| GET, POST | `/api/chats` | List visible chats or create a chat |
-| GET, PATCH, DELETE | `/api/chats/{id}` | Read, update, or delete chat metadata/history |
+| GET, POST | `/api/chats` | List visible chats or create a chat. Set `runLocation` to `daytona` with a project and provider to bind a sandbox on first use |
+| GET, PATCH, DELETE | `/api/chats/{id}` | Read, update, or delete chat metadata/history. Deleting a Daytona chat keeps its sandbox |
+| DELETE | `/api/chats/{id}?onlyIfEmpty=true` | Delete an idle chat with no retained events or dependent branches. Returns 409 if occupied |
 | GET | `/api/chats/{id}/events?limit=&before=` | Page persisted events backward by sequence |
 | GET | `/api/chats/{id}/transcript?limit=&before=` | Page complete transcript turns backward; adjacent text deltas are compacted |
 | POST | `/api/chats/{id}/rewind` | Remove a selected prompt and later events |

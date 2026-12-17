@@ -253,3 +253,23 @@ test("preserves an explicit per-chat Auto selection", () => {
   assert.equal(resolved.reasoningEffort, "");
   assert.equal(resolved.serviceTier, "");
 });
+
+test("a stale detail response cannot hide the sandbox named by a chat update", () => {
+  const chat = { id: "chat", title: "Chat", createdAt: 1, lastMessageAt: 1 };
+  const meta = chatPreferenceState.resolveMeta(
+    { ...chat, runLocation: "daytona", sandboxId: "sb-1" },
+    chat,
+    {
+      provider: "codex",
+      accountId: "",
+      model: "",
+      mode: "default",
+      reasoningEffort: "",
+      serviceTier: "",
+      approvalPolicy: "on-request",
+      sandboxPolicy: "workspaceWrite",
+    },
+  );
+  assert.equal(meta.runLocation, "daytona");
+  assert.equal(meta.sandboxId, "sb-1");
+});

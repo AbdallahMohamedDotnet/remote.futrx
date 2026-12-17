@@ -1,10 +1,15 @@
 import type { ComponentChildren } from "preact";
 import { createContext } from "preact";
-import { useCallback, useEffect, useMemo } from "preact/hooks";
+import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import type { ChatMeta } from "@/modules/chat/models/chat.ts";
 import type { ProjectMeta } from "@/modules/projects/models/project.ts";
 import { chatApi } from "@/modules/chat/transport/http/chatApi.ts";
-import { createChatInput } from "@/modules/chat/services/createChatInput.ts";
+import {
+  createChatInput,
+  createDaytonaChatInput,
+} from "@/modules/chat/services/createChatInput.ts";
+import { DaytonaChatStarter } from "@/modules/workspace/state/memory/daytonaChatStarter.ts";
+import { useChatDraftMover } from "@/modules/chat/hooks/useChatDraftMover.ts";
 import { projectApi } from "@/modules/projects/transport/http/projectApi.ts";
 import { useWorkspaceData } from "@/modules/workspace/hooks/useWorkspaceData.ts";
 import { useWorkspacePushLifecycle } from "@/modules/notifications/hooks/useWorkspacePushLifecycle.ts";
@@ -36,6 +41,12 @@ export interface WorkspaceContextValue {
   closeCreateProject: () => void;
   createProject: (name: string) => Promise<ProjectMeta>;
   createChat: (projectId?: string) => Promise<ChatMeta>;
+  /** Starts a project chat in Daytona in place of the empty chat on screen. */
+  createDaytonaChat: (
+    projectId: string,
+    provider: string,
+    emptyChatId: string,
+  ) => Promise<ChatMeta>;
   deleteChat: (chatId: string) => Promise<void>;
   forkChat: (chatId: string) => Promise<ChatMeta>;
   renameChat: (chatId: string, title: string) => Promise<void>;
@@ -100,14 +111,38 @@ export function WorkspaceProvider({
     [],
   );
 
+  const moveDraft = useChatDraftMover();
+  const openChat = useRef(activateNewChat);
+  openChat.current = activateNewChat;
+  const starter = useMemo(
+    () =>
+      new DaytonaChatStarter({
+        create: chatApi.create,
+        moveDraft,
+        open: (chat) => openChat.current(chat),
+        removeEmpty: chatApi.deleteIfEmpty,
+      }),
+    [moveDraft],
+  );
+
   const createChat = useCallback(
     async (projectId?: string): Promise<ChatMeta> => {
       const chat = await chatApi.create(
         createChatInput(settings, projectId, agentAuth.providers, data.chats),
       );
+      starter.markCreated(chat.id);
       return activateNewChat(chat);
     },
-    [settings, agentAuth.providers, data.chats, activateNewChat],
+    [settings, agentAuth.providers, data.chats, activateNewChat, starter],
+  );
+
+  const createDaytonaChat = useCallback(
+    (projectId: string, provider: string, emptyChatId: string) =>
+      starter.start(
+        createDaytonaChatInput(settings, projectId, provider),
+        emptyChatId,
+      ),
+    [settings, starter],
   );
 
   const deleteChat = useCallback(async (chatId: string) => {
@@ -196,6 +231,7 @@ export function WorkspaceProvider({
       closeCreateProject,
       createProject,
       createChat,
+      createDaytonaChat,
       deleteChat,
       forkChat,
       renameChat,
@@ -219,6 +255,7 @@ export function WorkspaceProvider({
       closeCreateProject,
       createProject,
       createChat,
+      createDaytonaChat,
       deleteChat,
       forkChat,
       renameChat,

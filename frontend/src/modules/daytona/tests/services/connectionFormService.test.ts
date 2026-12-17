@@ -6,6 +6,8 @@ const unset = {
   apiUrl: "https://api.daytona.com",
   keySet: false,
   instanceId: "",
+  modelKeys: [],
+  sshHostKeys: [],
 };
 const saved = { ...unset, keySet: true, keyHint: "1a2b" };
 

@@ -261,11 +261,19 @@ Choose **Refresh** for a new point-in-time sample. These readings are operationa
 2. Changing the address of a saved connection needs the key again. **Test connection** checks the saved connection and lists any permissions the key is missing.
 3. Daytona stays off after connecting. Set the **Limits** first, then use the **Daytona** switch.
 
-**Disconnect** removes the saved key. Sandboxes keep existing in Daytona and may keep costing money, and Remote can no longer show or stop them.
+**Disconnect** removes the saved key and tries to delete the secrets of the model keys in Daytona. If Daytona keeps any, Remote lists their names so you can delete them there; Remote keeps its record of those, so connecting the same project again finds them. Sandboxes keep existing in Daytona and may keep costing money, and Remote can no longer show or stop them. Chats in Daytona stop working until Daytona is connected again.
+
+### Model keys
+
+Once connected, **Model keys** holds one key for Anthropic (Claude Code) and one for OpenAI (Codex). Chats in Daytona use these keys instead of anyone's own sign-in, so everyone who runs a chat in Daytona spends them. Each key is stored in Daytona as a secret that only works for the provider's own address, and Remote keeps only its last characters. Use **Add key** or **Replace** to save one; the key is never shown again. **Remove** takes the key out of Remote's Daytona sandboxes and deletes it in Daytona, and that agent stops working there. Chats that need it keep their history and fail until a new key is saved. If a sandbox that Remote did not create still uses the key, Daytona refuses and the key stays until you delete that sandbox or detach the secret in Daytona. Replacing a key needs no restart. The key itself stays valid at the provider until you revoke it there.
+
+### SSH host keys
+
+**SSH host keys** lists the gateways Remote connects through to reach sandboxes, each with its SHA256 fingerprint. Chats run only with a key an administrator confirmed. Compare the fingerprint with the one Daytona publishes or gives you, then choose **Confirm this key**. If a confirmed key changes, chats in Daytona are blocked until you check the new fingerprint with Daytona and choose **Confirm the new key**. A change can be planned by Daytona or can mean someone is intercepting the connection.
 
 ### Limits
 
-Limits cap sandboxes per user and in total, and CPU, memory, disk and idle time for each sandbox. **Allowed images** lists one image per line. An empty list means every image in the Daytona project is allowed; once it names images, people must pick one of them. **Block outbound network access** limits sandboxes to the allowed domains and CIDR ranges you list. Turning the block off clears those lists when you save.
+Limits cap sandboxes per user and in total, and CPU, memory, disk and idle time for each sandbox. **Allowed images** lists one image per line. An empty list means every image in the Daytona project is allowed; once it names images, people must pick one of them. **Block outbound network access** limits sandboxes to the allowed domains and CIDR ranges you list. Turning the block off clears those lists when you save. **Send project secrets to Daytona** is off by default, so chats in Daytona get none of the project's secrets. Turn it on only if you accept that every chat in Daytona receives its project's secrets, that anything running in the sandbox can read them, and that they leave this server.
 
 ### Create and manage sandboxes
 
@@ -275,9 +283,17 @@ The **Sandboxes** list shows your sandboxes, or everyone's with **All** if you m
 
 States: *Running*, *Queued*, *Creating* and *Starting* (changing), *Pausing*, *Paused*, *Stopping*, *Stopped*, *Deleting*, *Error*. Changing states refresh every few seconds. **Images** and **Usage** show the project's images and its sandbox count and spending.
 
+### Work inside a running sandbox
+
+Open the sandbox under **Settings → Daytona → Sandboxes**. You need permission to operate it. For a sandbox linked to a chat you also need access to the project and permission to run its Daytona chats.
+
+- **Files** lets you browse directories and edit UTF-8 text up to 1 MiB. Save before leaving. The chat checkout lives under the sandbox user's home in `futrx-workspace`. Edits stay in this sandbox.
+- **Terminal** opens a shell. Use `cd ~/futrx-workspace` to reach the chat checkout. Closing the panel ends that shell. The display is designed for line-oriented commands and has limited support for full-screen programs.
+- **Preview** creates a link for one port. Enter the port your app listens on and select **Create link**, then **Open preview**. Anyone with the link can use it for 60 seconds.
+
 ### When Daytona is off
 
-Turning the switch off keeps viewing, stopping, pausing and deleting available. Creating, starting and resuming sandboxes, and running chats in Daytona, are blocked until it is turned on again.
+Turning the switch off keeps viewing, stopping, pausing and deleting available. Creating, starting and resuming sandboxes, running chats and opening workspace tools are blocked until it is turned on again.
 
 ## Sign out
 

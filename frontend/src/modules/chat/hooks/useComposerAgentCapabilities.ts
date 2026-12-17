@@ -28,6 +28,7 @@ export function useComposerAgentCapabilities({
   reasoningEffort,
   serviceTier,
   actions,
+  sharedKey = false,
 }: {
   projectId?: string;
   provider: ChatProvider;
@@ -36,11 +37,14 @@ export function useComposerAgentCapabilities({
   reasoningEffort: ReasoningEffort;
   serviceTier: ServiceTier;
   actions: CapabilityPreferenceActions;
+  /** The chat runs on a shared key, so the person's own sign-in is moot. */
+  sharedKey?: boolean;
 }) {
   const { agentAuth, providerAuthChecked } = useAuthContext();
   const capabilities = useAgentCapabilities(projectId);
 
   const unavailableProviders = useMemo(() => {
+    if (sharedKey) return {};
     const unavailable: Partial<Record<ChatProvider, string>> =
       harnessAuthRegistryService.unavailableReasons(
         agentAuth.providers,
@@ -52,7 +56,12 @@ export function useComposerAgentCapabilities({
       }
     }
     return unavailable;
-  }, [agentAuth.providers, providerAuthChecked, capabilities.catalog]);
+  }, [
+    agentAuth.providers,
+    providerAuthChecked,
+    capabilities.catalog,
+    sharedKey,
+  ]);
 
   const listedProviders = useMemo(
     () => harnessAuthRegistryService.listedProviders(agentAuth.providers),

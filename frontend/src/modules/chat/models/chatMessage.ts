@@ -49,9 +49,28 @@ export type AssistantMessageBlock = {
   isComplete: boolean;
 };
 
+/** The steps of getting a Daytona sandbox ready, in the order they happen. */
+export type SetupStepId =
+  "creating" | "starting" | "resuming" | "cloning" | "installing" | "ready";
+
+export interface SetupStep {
+  step: SetupStepId;
+  /** A sentence Remote wrote about the step, shown as plain text. */
+  detail?: string;
+}
+
+/** One run of consecutive setup events of a chat in Daytona. */
+export type SetupBlock = {
+  type: "setup";
+  steps: SetupStep[];
+  t: number;
+  sandboxId?: string;
+};
+
 export type ChatMessageBlock =
   | { type: "user"; text: string; t: number; userEmail?: string }
   | AssistantMessageBlock
+  | SetupBlock
   | { type: "error"; message: string; t: number };
 
 // Identifies the text part already present when an active chat is opened.

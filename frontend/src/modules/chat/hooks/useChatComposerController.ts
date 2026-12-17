@@ -24,6 +24,8 @@ export function useChatComposerController({
   refreshMeta,
   attachmentBasePath,
   projectId,
+  sendBlockedReason,
+  uploadsEnabled = true,
 }: {
   chatId: string;
   eventCount: number;
@@ -41,6 +43,10 @@ export function useChatComposerController({
    * project's plugin an attachment belongs to.
    */
   projectId?: string;
+  /** While set, the draft is kept but nothing is sent or queued. */
+  sendBlockedReason?: string;
+  /** False for a chat whose files are not on this server. */
+  uploadsEnabled?: boolean;
 }) {
   const rewindChat = useChatRewind();
   const [rewindPending, setRewindPending] = useState(false);
@@ -68,7 +74,7 @@ export function useChatComposerController({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { textareaRef, focusInput } = useAutosizeTextarea(text);
   const upload = useAttachmentUpload(chatId, attachmentBasePath, projectId);
-  const drag = useDragUpload(upload.doUpload);
+  const drag = useDragUpload(upload.doUpload, uploadsEnabled);
   const scroll = useThreadScroll(chatId, `${eventCount}:${blockCount}`);
   const queue = usePromptQueue({
     chatId,
@@ -133,13 +139,14 @@ export function useChatComposerController({
         if (file) files.push(file);
       }
     }
-    if (files.length) {
+    if (files.length && uploadsEnabled) {
       event.preventDefault();
       upload.doUpload(files);
     }
   }
 
   function handleSend() {
+    if (sendBlockedReason) return;
     if (
       upload.uploading ||
       (!promptQueueState.allowsQueue(status) && !canSendPrompt)

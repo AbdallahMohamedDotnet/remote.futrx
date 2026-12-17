@@ -30,7 +30,7 @@ export function DaytonaNotice({
       class={`flex flex-wrap items-start gap-2.5 rounded-lg border px-3 py-2.5 text-[13px] ${box}`}
     >
       <Icon class="mt-0.5 h-4 w-4 flex-none" />
-      <div class="min-w-0 flex-1 break-words">{children}</div>
+      <div class="min-w-[min(100%,14rem)] flex-1 break-words">{children}</div>
       {action}
     </div>
   );

@@ -269,6 +269,22 @@ The server enforces the one-run-per-chat lock, but queued prompts are a browser
 feature. See [Prompts, context, and conversation](04-prompts-context-and-conversation.md)
 for queue persistence and recovery behavior.
 
+## Run a project chat in Daytona
+
+If Daytona is available for your project, an empty chat shows **Run in** above the composer. Each new chat starts with **Remote** selected. Choose **Daytona**, pick an agent and check the repository, branch and commit. Select **Start in Daytona** to open the cloud chat. Your draft text carries over. Attachments and selected skills stay behind. You cannot move the chat back to Remote.
+
+The sandbox starts from pushed code. If the agent needs local changes, commit and push them, then select **Check again**. Usage is charged to the shared model key an administrator saved. The sandbox receives project secrets only if an administrator enabled that option.
+
+## Chats in Daytona
+
+Your first message starts sandbox setup. Expand **Sandbox ready** to review the steps. Once the sandbox exists, select **Daytona** beside the chat title and then **Open sandbox** to see it.
+
+You can change the model, mode and effort without changing your defaults for new chats. The agent uses the shared key even if you have no personal account connected. You cannot switch agents or accounts, fork the chat, attach files or use skills. The chat also hides tools that work on this server’s copy of the project. Workspace links and images appear as text.
+
+Rewind keeps the same chat, agent and sandbox, even when you rewind to the first prompt. It leaves file changes in place. You can also compact the conversation.
+
+Deleting the chat leaves its sandbox running or paused and may still incur charges. To remove the sandbox, go to **Settings > Daytona**.
+
 ## Isolation warning for loose chats
 
 These controls are also shown for **Loose chat**, but the execution boundary is

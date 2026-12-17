@@ -47,9 +47,11 @@ function AttachmentPreview({
   cwd?: string;
 }) {
   const { fileService } = useFile();
+  const { withheld } = useWorkspaceLink();
 
   const name = path.split("/").pop() || path;
-  const mediaKind = chatId ? fileService.viewableMediaKind(name) : null;
+  const mediaKind =
+    chatId && !withheld(path) ? fileService.viewableMediaKind(name) : null;
   if ((mediaKind === "image" || mediaKind === "video") && chatId) {
     return (
       <MediaPreview

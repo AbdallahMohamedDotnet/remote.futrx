@@ -42,6 +42,7 @@ export function WorkspaceActions({
   surfacesOpen,
   onToggleSurfaces,
   orientation,
+  applicationActions = true,
 }: {
   find: Pick<ChatFind, "open" | "show" | "close">;
   cwd: string;
@@ -51,6 +52,8 @@ export function WorkspaceActions({
   surfacesOpen: boolean;
   onToggleSurfaces: () => void;
   orientation: "horizontal" | "vertical";
+  /** False for a chat whose files are not on this server. */
+  applicationActions?: boolean;
 }) {
   const { extensionDrawerState } = useExtensionDrawerState();
 
@@ -61,13 +64,15 @@ export function WorkspaceActions({
     <div
       class={`flex items-center gap-0.5 ${orientation === "horizontal" ? "flex-row" : "flex-col"}`}
     >
-      <ExtensionSlot
-        name={EXTENSION_SLOTS.chatHeaderActions}
-        chatId={chatId}
-        projectId={projectId}
-        cwd={workspacePath}
-        tooltipPlacement={tooltipPlacement}
-      />
+      {applicationActions && (
+        <ExtensionSlot
+          name={EXTENSION_SLOTS.chatHeaderActions}
+          chatId={chatId}
+          projectId={projectId}
+          cwd={workspacePath}
+          tooltipPlacement={tooltipPlacement}
+        />
+      )}
       {extensionDrawers
         .filter((drawer) => !drawer.surfaceOnly)
         .map((drawer) => (

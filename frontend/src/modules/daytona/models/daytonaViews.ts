@@ -2,7 +2,9 @@ import type {
   DaytonaImage,
   DaytonaLimits,
   DaytonaSection,
+  ModelKeyProvider,
   Sandbox,
+  SshHostKeyStatus,
 } from "@/modules/daytona/models/daytona.ts";
 
 export interface ProjectReference {
@@ -102,6 +104,7 @@ export interface LimitsDraft {
   blockAll: boolean;
   allowDomains: string;
   allowCidrs: string;
+  sendProjectSecrets: boolean;
 }
 
 export type LimitsField = keyof LimitsDraft;
@@ -140,4 +143,26 @@ export interface ImageRow {
   isDefault: boolean;
   /** Null when it is not known. */
   allowed: boolean | null;
+}
+
+export interface ModelKeyRow {
+  provider: ModelKeyProvider;
+  label: string;
+  /** The agent that runs on this key. */
+  agent: string;
+  keySet: boolean;
+  summary: string;
+  updatedAt?: number;
+}
+
+export interface HostKeyEntry {
+  /** Stable across reloads: the host and port. */
+  id: string;
+  host: string;
+  port: number;
+  address: string;
+  fingerprint: string;
+  previousFingerprint?: string;
+  status: SshHostKeyStatus;
+  statusLabel: string;
 }

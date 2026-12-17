@@ -28,6 +28,9 @@ export const chatApi = {
     requestJson<ChatMeta>("POST", API_ROUTES.chats.unread(id), {}),
   delete: (id: string) =>
     requestJson<{ ok: boolean }>("DELETE", API_ROUTES.chats.item(id)),
+  /** The server refuses with 409 when the chat holds anything at all. */
+  deleteIfEmpty: (id: string) =>
+    requestJson<{ ok: boolean }>("DELETE", API_ROUTES.chats.removeEmpty(id)),
   fork: (id: string) =>
     requestJson<ChatMeta>("POST", API_ROUTES.chats.fork(id), {}),
   fetchTranscript,
