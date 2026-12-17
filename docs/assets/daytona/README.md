@@ -10,6 +10,12 @@ those controls.
 
 Use the links to review each layout at its original resolution.
 
+## Installable application
+
+[Installation, permissions, lifecycle and quick actions](application/README.md)
+show the current catalog flow. Earlier dashboard captures below predate the
+move to application permissions.
+
 ## Dashboard and permissions
 
 | Screen | Light desktop | Light mobile | Dark desktop | Dark mobile |

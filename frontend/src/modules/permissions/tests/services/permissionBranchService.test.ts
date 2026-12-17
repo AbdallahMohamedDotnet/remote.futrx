@@ -229,41 +229,32 @@ test("removing one inert rule keeps the other inert rules", () => {
   );
 });
 
-test("daytona permissions group by resource under one labelled branch", () => {
-  const keys = [
-    "daytona.connection.manage",
-    "daytona.sandboxes.view",
-    "daytona.sandboxes.manage",
-    "daytona.sandboxes.create",
-    "daytona.images.manage",
-    "daytona.usage.view",
-    "daytona.chats.run",
+test("Daytona actions appear under Applications for administrators", () => {
+  const actions = [
+    "connection-manage",
+    "sandboxes-view",
+    "sandboxes-manage",
+    "sandboxes-create",
+    "images-manage",
+    "usage-view",
+    "chats-run",
   ];
-  const branches = permissionBranchService.buildBranches(
-    keys.map((key) => def(key, true)),
-    [],
-    [],
-    false,
-  );
-  assert.deepEqual(
-    branches.map((branch) => branch.id),
-    ["daytona"],
-  );
+  const defs = actions.map((action) => def(`app.daytona.${action}`, false));
+  const branches = permissionBranchService.buildBranches(defs, [], [], true);
+  assert.equal(branches.length, 1);
   assert.equal(
-    permissionBranchService.branchLabel("daytona"),
-    "Daytona sandboxes",
+    permissionBranchService.branchLabel(branches[0].id),
+    "Applications",
   );
   assert.deepEqual(
     branches[0].categories.map((category) => [
       category.name,
       category.entries.map((entry) => entry.action),
     ]),
-    [
-      ["connection", ["manage"]],
-      ["sandboxes", ["view", "manage", "create"]],
-      ["images", ["manage"]],
-      ["usage", ["view"]],
-      ["chats", ["run"]],
-    ],
+    [["daytona", actions]],
+  );
+  assert.deepEqual(
+    permissionBranchService.buildBranches(defs, [], [], false),
+    [],
   );
 });

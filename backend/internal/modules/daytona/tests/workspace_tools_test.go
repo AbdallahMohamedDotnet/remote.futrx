@@ -52,8 +52,9 @@ func TestWorkspaceChatAccess(t *testing.T) {
 	}
 	member := true
 	e.svc.SetChatSources(service.ChatSources{
-		Admin:  e.people.IsAdmin,
-		Member: func(context.Context, project.ID, string) (bool, error) { return member, nil },
+		Installed: func(context.Context, string) bool { return true },
+		Admin:     e.people.IsAdmin,
+		Member:    func(context.Context, project.ID, string) (bool, error) { return member, nil },
 	})
 	e.grantProject(alice, daytona.PermissionChatsRun, projectA)
 	route := path(box.ID, "file") + "?path=/hello"

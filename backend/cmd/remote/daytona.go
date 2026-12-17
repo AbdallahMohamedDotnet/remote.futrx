@@ -14,8 +14,8 @@ import (
 )
 
 // newDaytonaRoutes returns the Daytona routes.
-func newDaytonaRoutes(deps httpDependencies) *daytonatransport.Handler {
-	return daytonatransport.New(deps.Services.Daytona)
+func newDaytonaRoutes(deps httpDependencies) daytonaRoutes {
+	return daytonaRoutes{apps: deps.Services.Applications, handler: daytonatransport.New(deps.Services.Daytona)}
 }
 
 // newDaytonaService opens the Daytona module over its files in dataDir. The

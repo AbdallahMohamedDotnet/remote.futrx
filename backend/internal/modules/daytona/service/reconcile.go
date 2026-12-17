@@ -30,7 +30,7 @@ func newReconciler(store Store, remote Remote, flights *flights, now func() time
 
 // loop reconciles every few minutes until ctx ends. It does nothing while no
 // connection is saved.
-func (r *reconciler) loop(ctx context.Context) {
+func (r *reconciler) loop(ctx context.Context, installed func(context.Context, string) bool) {
 	ticker := time.NewTicker(daytona.ReconcileInterval)
 	defer ticker.Stop()
 	for {
@@ -38,6 +38,9 @@ func (r *reconciler) loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
+			if installed == nil || !installed(ctx, "") {
+				continue
+			}
 			if err := r.reconcile(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("daytona reconcile failed", "error", err.Error())
 			}

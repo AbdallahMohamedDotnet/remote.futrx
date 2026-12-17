@@ -253,6 +253,20 @@ Choose **Refresh** for a new point-in-time sample. These readings are operationa
 
 ## Daytona sandboxes
 
+### Install Daytona
+
+On a [Remote build that includes Daytona](../dev/daytona.md), open **Settings → Applications**,
+expand **Daytona**, choose **Install globally**, review the agents and sandbox
+resources, then select **Install**. The application panel shows your sandboxes
+and links to the full dashboard. A project installation is optional. It can
+restrict agents and resources further. Stopping that project installation
+blocks Daytona chats in that project.
+
+Before uninstalling, finish active sessions, remove unwanted cloud sandboxes
+and disconnect the account if you are retiring it. Stopping or uninstalling
+the global application blocks new operations. It leaves the saved connection,
+existing sessions and cloud resources in place. Charges can continue.
+
 **Daytona** appears in Settings for people who may manage the connection, and for anyone holding another Daytona right once it is connected. It runs cloud sandboxes in a Daytona project instead of on this server.
 
 ### Connect and turn on

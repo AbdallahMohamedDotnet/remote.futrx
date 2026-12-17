@@ -440,7 +440,7 @@ func (s *Service) Usage(ctx context.Context, caller coreaccess.Caller) (daytona.
 // Run reconciles the ledger with Daytona every few minutes until ctx ends.
 // It does nothing while no connection is saved.
 func (s *Service) Run(ctx context.Context) {
-	s.reconciler.loop(ctx)
+	s.reconciler.loop(ctx, s.chatSources.Installed)
 }
 
 // Reconcile makes the ledger agree with Daytona. It binds reservations whose

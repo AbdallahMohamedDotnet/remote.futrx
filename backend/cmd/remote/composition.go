@@ -472,10 +472,13 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 		return serverServices{}, fmt.Errorf("init daytona: %w", err)
 	}
 	remoteChats.chats, remoteChats.daytona = chatService, daytonaService
-	daytonaService.SetChatSources(daytonaservice.ChatSources{Member: projectService.HasAccess, Admin: userService.IsAdmin, Inspect: projectInspection(projectService), Provider: func(id string) string {
-		descriptor, _ := deps.HarnessModules.Descriptor(id)
-		return descriptor.RemoteKeyProvider
-	}})
+	daytonaService.SetChatSources(daytonaservice.ChatSources{
+		Plan:      daytonaRuntime{applicationsService}.plan,
+		Installed: func(ctx context.Context, id string) bool { return daytonaInstalled(ctx, applicationsService, id) },
+		Member:    projectService.HasAccess, Admin: userService.IsAdmin, Inspect: projectInspection(projectService), Provider: func(id string) string {
+			descriptor, _ := deps.HarnessModules.Descriptor(id)
+			return descriptor.RemoteKeyProvider
+		}})
 	mailer := emailservice.NewMailer(emailService, emailservice.NewUserDirectory(userService))
 
 	return serverServices{

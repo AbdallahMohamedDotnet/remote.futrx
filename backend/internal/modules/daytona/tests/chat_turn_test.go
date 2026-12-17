@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
@@ -37,7 +38,11 @@ func TestChatSandboxContinuity(t *testing.T) {
 		cfg.remote = func(r service.Remote) service.Remote { fixture.Remote = r; return fixture }
 	})
 	e.svc.SetChatSources(service.ChatSources{
-		Admin: e.people.IsAdmin,
+		Installed: func(context.Context, string) bool { return true },
+		Admin:     e.people.IsAdmin,
+		Plan: func(context.Context, coreaccess.Caller, string, string, daytona.Limits) (service.ChatPlan, error) {
+			return service.ChatPlan{Providers: []string{"claude", "codex"}, CPU: 1, Memory: 2, Disk: 4}, nil
+		},
 		Member: func(_ context.Context, _ project.ID, email string) (bool, error) {
 			return email == alice || email == bob, nil
 		},

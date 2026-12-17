@@ -1,5 +1,6 @@
 import { useEffect } from "preact/hooks";
 import { useStore } from "zustand";
+import { useExtensionContributions } from "@/modules/applications/hooks/useExtensionContributions.ts";
 import { daytonaStatus } from "@/modules/daytona/state/memory/daytonaStatus.ts";
 import { daytonaVisibilityService } from "@/modules/daytona/services/daytonaVisibilityService.ts";
 import type { DaytonaStatus } from "@/modules/daytona/models/daytona.ts";
@@ -31,12 +32,17 @@ export function useDaytonaAvailability(tabOpen: boolean): AvailabilityDecision {
   const { commands } = daytonaStatus;
   const status = useStore(daytonaStatus.store, (state) => state.status);
 
+  const installed = useExtensionContributions("applications.panel", {
+    slot: "applications.panel",
+    scope: "global",
+  }).some((item) => item.applicationId === "daytona");
+
   useEffect(() => {
-    void commands.load();
+    void commands.reload();
     const onFocus = () => void commands.load();
     window.addEventListener("focus", onFocus);
     return () => window.removeEventListener("focus", onFocus);
-  }, [commands]);
+  }, [commands, installed]);
 
   return daytonaVisibilityService.availability(status, tabOpen);
 }

@@ -53,10 +53,14 @@ func (s turnSetup) PrepareTurn(ctx context.Context, t Turn) (daytona.AgentTarget
 	if err = s.gateway(ctx, conn, state); err != nil {
 		return zero, err
 	}
+	plan, err := s.profile(ctx, caller, t.ProjectID, t.Setup.Provider, state.Limits)
+	if err != nil {
+		return zero, err
+	}
 	fresh := t.SandboxID == ""
 	if fresh {
 		limits := state.Limits
-		input := daytona.CreateInput{Name: "chat-" + t.ChatID, CPU: min(2, limits.MaxCPU), MemoryGiB: min(4, limits.MaxMemoryGiB), DiskGiB: min(8, limits.MaxDiskGiB), ProjectID: t.ProjectID, ChatID: t.ChatID}
+		input := daytona.CreateInput{Name: "chat-" + t.ChatID, CPU: plan.CPU, MemoryGiB: plan.Memory, DiskGiB: plan.Disk, ProjectID: t.ProjectID, ChatID: t.ChatID}
 		if len(limits.AllowedImages) > 0 {
 			input.Image = limits.AllowedImages[0]
 		}

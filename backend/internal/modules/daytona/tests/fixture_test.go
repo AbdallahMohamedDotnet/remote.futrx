@@ -249,12 +249,15 @@ func newEnv(t *testing.T, options ...setting) *env {
 	for _, email := range []string{admin, alice, bob, carol, viewer, manager} {
 		e.people.add(email)
 	}
-	registry, err := coreaccess.NewRegistry(coreaccess.ManagementDefinitions(), service.PermissionDefinitions())
+	registry, err := coreaccess.NewRegistry(coreaccess.ManagementDefinitions())
 	if err != nil {
 		t.Fatal(err)
 	}
 	e.perms, err = coreaccess.OpenService(context.Background(), t.TempDir(), registry, e.people, e.people)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.perms.ReplaceApplicationDefinitions(daytonatest.Permissions()); err != nil {
 		t.Fatal(err)
 	}
 	e.grant(alice, daytona.PermissionSandboxesCreate)

@@ -64,17 +64,15 @@ const (
 // Redacted replaces a credential wherever one could be printed.
 const Redacted = "[redacted]"
 
-// Permissions of the module. The connection permission administers the
-// Daytona account; the others grant what their names say. PermissionChatsRun is
-// checked on a project.
+// The Daytona manifest declares these keys. Only chats-run is project scoped.
 const (
-	PermissionConnectionManage = "daytona.connection.manage"
-	PermissionSandboxesView    = "daytona.sandboxes.view"
-	PermissionSandboxesManage  = "daytona.sandboxes.manage"
-	PermissionSandboxesCreate  = "daytona.sandboxes.create"
-	PermissionImagesManage     = "daytona.images.manage"
-	PermissionUsageView        = "daytona.usage.view"
-	PermissionChatsRun         = "daytona.chats.run"
+	PermissionConnectionManage = "app.daytona.connection-manage"
+	PermissionSandboxesView    = "app.daytona.sandboxes-view"
+	PermissionSandboxesManage  = "app.daytona.sandboxes-manage"
+	PermissionSandboxesCreate  = "app.daytona.sandboxes-create"
+	PermissionImagesManage     = "app.daytona.images-manage"
+	PermissionUsageView        = "app.daytona.usage-view"
+	PermissionChatsRun         = "app.daytona.chats-run"
 )
 
 // Labels Remote puts on every sandbox it creates. Only the first one is

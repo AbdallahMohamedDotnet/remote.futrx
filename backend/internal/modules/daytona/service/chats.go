@@ -9,13 +9,23 @@ import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
+// ChatPlan is the secret-free response from the installed provider.
+type ChatPlan struct {
+	Providers []string `json:"providers"`
+	CPU       float64  `json:"cpu"`
+	Memory    int      `json:"memoryGiB"`
+	Disk      int      `json:"diskGiB"`
+}
+
 // ChatSources supplies project membership, repository inspection and the
 // model provider of each installed harness at server composition.
 type ChatSources struct {
-	Member   func(context.Context, project.ID, string) (bool, error)
-	Admin    func(context.Context, string) (bool, error)
-	Inspect  func(context.Context, string) (daytona.Repository, error)
-	Provider func(string) string
+	Installed func(context.Context, string) bool
+	Plan      func(context.Context, coreaccess.Caller, string, string, daytona.Limits) (ChatPlan, error)
+	Member    func(context.Context, project.ID, string) (bool, error)
+	Admin     func(context.Context, string) (bool, error)
+	Inspect   func(context.Context, string) (daytona.Repository, error)
+	Provider  func(string) string
 }
 
 // chatPolicy checks project and provider access at creation and turn time.
@@ -45,6 +55,9 @@ func (s chatPolicy) checkChat(ctx context.Context, caller coreaccess.Caller, id 
 	}
 	if err := s.creator.authorize(ctx, ident, id); err != nil {
 		return none, empty, err
+	}
+	if s.chatSources.Installed == nil || !s.chatSources.Installed(ctx, id) {
+		return none, empty, daytona.ErrDisabled
 	}
 	conn, set, err := s.store.Connection(ctx)
 	if err != nil {
@@ -87,6 +100,14 @@ func (s chatPolicy) gateway(ctx context.Context, conn daytona.Connection, state 
 	return nil
 }
 
+// profile refuses a run when the application backend is unavailable.
+func (s chatPolicy) profile(ctx context.Context, caller coreaccess.Caller, projectID, provider string, limits daytona.Limits) (ChatPlan, error) {
+	if s.chatSources.Plan == nil {
+		return ChatPlan{}, daytona.ErrDisabled
+	}
+	return s.chatSources.Plan(ctx, caller, projectID, provider, limits)
+}
+
 // ChatOptions reveals repository details only to authorized project members.
 func (s chatPolicy) ChatOptions(ctx context.Context, caller coreaccess.Caller, id string) (daytona.ChatOptions, error) {
 	out := daytona.ChatOptions{Providers: []daytona.ChatProvider{}}
@@ -100,7 +121,11 @@ func (s chatPolicy) ChatOptions(ctx context.Context, caller coreaccess.Caller, i
 		return out, err
 	}
 	out.SendsProjectSecrets = state.Limits.SendProjectSecrets
-	for _, id := range []string{"claude", "codex"} {
+	plan, err := s.profile(ctx, caller, id, "", state.Limits)
+	if err != nil {
+		return out, err
+	}
+	for _, id := range plan.Providers {
 		p := daytona.ChatProvider{ID: id}
 		if _, err := s.chatKey(conn, state, id); err != nil {
 			p.Reason = err.Error()
@@ -131,6 +156,9 @@ func (s chatPolicy) AuthorizeChat(ctx context.Context, caller coreaccess.Caller,
 		return empty, err
 	}
 	if err = s.gateway(ctx, conn, state); err != nil {
+		return empty, err
+	}
+	if _, err = s.profile(ctx, caller, id, provider, state.Limits); err != nil {
 		return empty, err
 	}
 	repo, err := s.chatSources.Inspect(ctx, id)

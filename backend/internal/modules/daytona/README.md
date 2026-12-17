@@ -20,6 +20,18 @@ Running sandboxes in a Daytona account on behalf of Remote users:
 - Recovery: a retried create finds its sandbox again, and a periodic pass
   compares the ledger with Daytona.
 
+## Permissions
+
+The catalog loads seven non-delegable permissions from
+`applications/daytona/application.json`. Only `app.daytona.chats-run` has
+project scope. The other six apply server-wide. Administrators can grant
+them under Settings → Permissions → Applications.
+
+On startup Remote renames the former Daytona keys in stored assignments and
+role rules, preserving allows, denies and scopes. It records each change in
+the permission audit log. Back up the policy before upgrading if you need
+to roll back to a build that only understands the former keys.
+
 ## Storage
 
 `DATA_DIR/daytona/connection.json` holds the key (mode 0600, folder 0700).
@@ -63,7 +75,7 @@ not part of the server.
 ## Depends on
 
 - `golang.org/x/crypto/ssh`: host keys and fingerprints.
-- `core/access`: the seven permissions in `service/permissions.go`.
+- `core/access`: permission checks for the manifest actions.
 - `core/audit`: the `daytona.*` actions.
 - `core/transport` and `core/storage`: the caller, JSON, and file writes.
 - The user and project modules, through small ports, for registration times

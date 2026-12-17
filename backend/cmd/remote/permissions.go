@@ -7,7 +7,6 @@ import (
 	rbac "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	applicationsservice "github.com/futrx-com/remote.futrx.com/internal/modules/applications/service"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
-	daytonaservice "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	harnessauth "github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/auth"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
@@ -37,7 +36,6 @@ func permissionDefinitions() [][]rbac.Definition {
 		workspaceaccessservice.PermissionDefinitions(),
 		chatservice.PermissionDefinitions(),
 		harnessauth.PermissionDefinitions(),
-		daytonaservice.PermissionDefinitions(),
 	}
 }
 
@@ -75,8 +73,15 @@ func newPermissionService(
 	if err != nil {
 		return nil, err
 	}
-	return rbac.OpenService(
-		ctx, dataDir, registry, identity, members,
+	store, err := rbac.NewFileStore(dataDir)
+	if err != nil {
+		return nil, err
+	}
+	if err := migrateDaytonaPermissions(ctx, store, registry); err != nil {
+		return nil, err
+	}
+	return rbac.NewService(
+		ctx, registry, store, identity, members,
 		rbac.WithBuiltinAdminRole(),
 		rbac.WithBuiltinMemberRole(harnessauth.PermissionAccountUse),
 	)

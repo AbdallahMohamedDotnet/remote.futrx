@@ -7,17 +7,57 @@ connects one Daytona project with an API key. Users with the right permission
 create sandboxes in it. Remote keeps a ledger of the sandboxes it made and who
 owns them. The code is in `backend/internal/modules/daytona`.
 
+## Build and install the application
+
+This branch uses the embedded source catalog. Obtain the [private application
+checkout](https://github.com/remote-futrx-apps/remote-app-daytona/tree/062c8dc5f2dbce277ed2a05ec41e2934eb4522c6)
+and this Remote branch as sibling directories. Run these commands from the Remote
+root on Linux with Go 1.26.10 and Node 24. Start with an empty staging path. Move any earlier staged package outside the catalog before rebuilding.
+
+```bash
+set -e
+source_dir=../remote-app-daytona/applications/d/daytona
+mkdir applications/daytona
+cp -R "$source_dir"/{application.json,README.md,backend,ui} applications/daytona/
+(cd frontend && npm ci && npm run build)
+go test ./...
+(cd backend && REMOTE_TEST_DAYTONA_APP=1 go test -count=1 -run Daytona ./cmd/remote)
+(cd backend && go build -trimpath -o ../remote ./cmd/remote)
+```
+
+Run `tools/check origin/main` inside the private application checkout with its pinned SDK to verify the package tests separately. The staging directory is ignored by Git. Repeat this step for every clean
+build. Keep the binary private because it contains the application source.
+An ordinary checkout or an updater that builds from tracked files alone
+will omit Daytona. The upstream Marketplace requires a separate reviewed
+release and compatible host support.
+
+Deploy the matching build with a Go toolchain available for the application
+compiler. Open **Settings → Applications → Daytona → Install globally**.
+The application contributes a sandbox panel and declares the permissions
+below. Its Go backend selects agents and resource limits. The host runs
+the dashboard, credentials, sandbox API, SSH transport and chat integration.
+Remote migrates existing native grants and denies to the application keys.
+
+A running global instance is required. Project profiles can restrict the
+global profile further. A stopped project instance blocks its Daytona chats.
+Before uninstalling, finish active sessions, delete unused cloud resources
+and disconnect the account if retiring it. Stopping or uninstalling blocks
+new requests but leaves the host ledger, saved connection and cloud resources
+in place. Cloud charges can continue.
+
+See the [installation screenshots](../assets/daytona/application/README.md).
+
 ## Permissions
 
 | Permission | Scope | Allows |
 | --- | --- | --- |
-| `daytona.connection.manage` | platform | Connect the account, set limits, test the connection, set model keys, confirm SSH host keys |
-| `daytona.sandboxes.view` | platform | See every sandbox in the Daytona project, read only |
-| `daytona.sandboxes.manage` | platform | Start, stop, pause, resume, and delete any sandbox Remote made |
-| `daytona.sandboxes.create` | platform | Create sandboxes and operate your own |
-| `daytona.images.manage` | platform | See every image in the Daytona project |
-| `daytona.usage.view` | platform | See spending and sandbox counts |
-| `daytona.chats.run` | project | Run a project's chats in Daytona sandboxes |
+| `app.daytona.connection-manage` | platform | Connect the account, set limits, test the connection, set model keys, confirm SSH host keys |
+| `app.daytona.sandboxes-view` | platform | See every sandbox in the Daytona project, read only |
+| `app.daytona.sandboxes-manage` | platform | Start, stop, pause, resume, and delete any sandbox Remote made |
+| `app.daytona.sandboxes-create` | platform | Create sandboxes and operate your own |
+| `app.daytona.images-manage` | platform | See every image in the Daytona project |
+| `app.daytona.usage-view` | platform | See spending and sandbox counts |
+| `app.daytona.chats-run` | project | Run a project's chats in Daytona sandboxes |
 
 None has a baseline. Administrators hold all of them. A sandbox the caller may
 not see answers 404, the same as one that does not exist.
@@ -32,8 +72,7 @@ off until an administrator enables it. `sendProjectSecrets` is a limit too. It
 is false by default, and a state file from before it existed loads as false.
 While Daytona is disabled, users can still
 list, view, stop, pause, and delete, but not create, start, or resume. An empty
-list of allowed images allows any image. Only `daytona.sandboxes.create` and
-`daytona.chats.run` can be delegated. The limits are checked again inside the
+list of allowed images allows any image. Application permissions cannot be delegated. The limits are checked again inside the
 ledger lock, so many requests at once cannot pass them.
 
 ## The key
@@ -57,7 +96,7 @@ sends its value only to that one host, and never returns it.
 
 - `PUT /api/daytona/model-keys/{provider}` with `{"apiKey": "..."}` answers
   `{provider, keySet, keyHint?, updatedAt?}`. `DELETE` answers 204. A provider
-  Remote does not know answers 404. Both need `daytona.connection.manage` and
+  Remote does not know answers 404. Both need `app.daytona.connection-manage` and
   are audited as `daytona.model_key.update` and `daytona.model_key.delete`. The
   provider is the audit target. The key and its hint are never audited.
 - The secret is named `futrx_<installation id>_<provider>`. Its description is
@@ -143,7 +182,7 @@ administrator confirmed it.
   connection lists them as `sshHostKeys`, with `fingerprint`, and
   `previousFingerprint` for a changed key.
 - `POST /api/daytona/ssh-host-keys/confirm` with `{host, port, fingerprint}`
-  needs `daytona.connection.manage` and is audited as
+  needs `app.daytona.connection-manage` and is audited as
   `daytona.ssh_host_key.confirm`. The host and port must already be in the
   state for the current address, or the answer is 404: Remote never dials an
   address that Daytona did not name. It reads the key again, and confirms it
@@ -155,8 +194,8 @@ administrator confirmed it.
 
 A sandbox is owned by the user who created it, by email and registration time.
 If a user is removed and invited again, they do not inherit the old sandboxes.
-An owner keeps access with `daytona.sandboxes.create`, or with
-`daytona.chats.run` on the sandbox's project. An owner with neither loses
+An owner keeps access with `app.daytona.sandboxes-create`, or with
+`app.daytona.chats-run` on the sandbox's project. An owner with neither loses
 access, but the sandboxes stay and a manager can still operate them. Deleting a
 project does nothing in Daytona: the sandbox stays in the ledger, an owner
 without create loses access, and managers still see it. A remote sandbox is never deleted
@@ -218,7 +257,7 @@ seconds of the last one, and it stops waiting when the request is cancelled.
 - Create one for a project with
   `Service.Create(ctx, caller, CreateInput{ProjectID: ...}, key)`. A stable key
   makes it an ensure: the same key returns the same sandbox.
-- `daytona.chats.run` is checked inside `Create`, and for owners in `Resolve`.
+- `app.daytona.chats-run` is checked inside `Create`, and for owners in `Resolve`.
 
 ## Running against the fake
 

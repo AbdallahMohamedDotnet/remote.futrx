@@ -38,3 +38,6 @@ coverage/
 # Local implementation plans and execution reports
 /docs/plans/
 /docs/reports/
+
+# Staged from the private remote-app-daytona repository during developer builds.
+/applications/daytona/

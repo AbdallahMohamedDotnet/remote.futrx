@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,16 +19,17 @@ import (
 	auth "github.com/futrx-com/remote.futrx.com/internal/modules/auth"
 	authservice "github.com/futrx-com/remote.futrx.com/internal/modules/auth/service"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona"
+	daytonatransport "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/transport"
 	projectservice "github.com/futrx-com/remote.futrx.com/internal/modules/project/service"
 	projectstorage "github.com/futrx-com/remote.futrx.com/internal/modules/project/storage"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/user"
 	userservice "github.com/futrx-com/remote.futrx.com/internal/modules/user/service"
+	"github.com/futrx-com/remote.futrx.com/pkg/applicationtest"
 	"github.com/futrx-com/remote.futrx.com/pkg/daytonatest"
 )
 
-// daytonaWiring is the Daytona module as the server wires it: the real user,
-// project, and permission services, the real auth middleware and router, and
-// the real adapter, against the Daytona fake.
+// daytonaWiring exercises the handler with real authentication, authorization,
+// and a fake upstream. TestDaytonaInstall covers the installation gate.
 type daytonaWiring struct {
 	t        *testing.T
 	handler  http.Handler
@@ -72,6 +75,9 @@ func newDaytonaWiring(t *testing.T) *daytonaWiring {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := perms.ReplaceApplicationDefinitions(daytonatest.Permissions()); err != nil {
+		t.Fatal(err)
+	}
 	store, err := coreaudit.NewFileStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -87,7 +93,7 @@ func newDaytonaWiring(t *testing.T) *daytonaWiring {
 
 	w := &daytonaWiring{t: t, fake: fake, fakeURL: server.URL, sessions: map[string]string{}, perms: perms, audit: auditLog}
 	w.handler = newRouter(routes{
-		Daytona:    newDaytonaRoutes(httpDependencies{Services: serverServices{Daytona: service}}),
+		Daytona:    daytonatransport.New(service),
 		Middleware: newAuthMiddleware(authService),
 	})
 	for _, email := range []string{"admin@example.com", "member@example.com", "stranger@example.com"} {
@@ -211,5 +217,82 @@ func TestServerDependenciesAreSeparatedFromTheFake(t *testing.T) {
 	}
 	if len(importers) != 1 || importers[0] != module+"internal/modules/daytona/integration/daytonaapi" {
 		t.Fatalf("packages importing the SDK = %v, want only the Daytona adapter", importers)
+	}
+}
+
+func TestDaytonaStoredPermissionsSurviveCatalogMigration(t *testing.T) {
+	dir := t.TempDir()
+	stored := `{"version":1,
+		"assignments":[{"id":"a","userEmail":"a@example.com","permission":"daytona.sandboxes.create","effect":"allow","scope":{"kind":"platform"}}],
+		"roles":[{"id":"r","name":"restricted","rules":[{"permission":"daytona.chats.run","effect":"deny"}]}]}`
+	if err := os.WriteFile(filepath.Join(dir, "permissions.json"), []byte(stored), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	var auditSize int64
+	for boot := range 2 {
+		service, err := newPermissionService(ctx, dir, testIdentity{}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := service.ReplaceApplicationDefinitions(daytonatest.Permissions()); err != nil {
+			t.Fatal(err)
+		}
+		store, err := coreaccess.NewFileStore(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		state, err := store.Load(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		role, ok := state.Role("r")
+		if !ok || len(role.Rules) != 1 || role.Rules[0].Permission != daytona.PermissionChatsRun || role.Rules[0].Effect != coreaccess.Deny {
+			t.Fatalf("role deny lost: %+v", role)
+		}
+		if len(state.Assignments) != 1 || state.Assignments[0].Permission != daytona.PermissionSandboxesCreate || state.Assignments[0].Effect != coreaccess.Allow {
+			t.Fatalf("assignment lost: %+v", state.Assignments)
+		}
+		info, err := os.Stat(filepath.Join(dir, "permission-audit.jsonl"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if boot > 0 && info.Size() != auditSize {
+			t.Fatal("second boot rewrote policy")
+		}
+		auditSize = info.Size()
+	}
+}
+
+func TestDaytonaPermissionsComeFromCatalog(t *testing.T) {
+	registry, err := coreaccess.NewRegistry(permissionDefinitions()...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, def := range registry.Definitions() {
+		if strings.HasPrefix(string(def.Key), "daytona.") {
+			t.Errorf("native Daytona permission still registered: %s", def.Key)
+		}
+	}
+	catalog := applicationtest.Registry(t)
+	if _, ok := catalog.Get("daytona"); !ok {
+		t.Skip("stage the private Daytona package to check the manifest")
+	}
+	if err := registerApplicationPermissions(registry, catalog); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []coreaccess.Key{
+		daytona.PermissionConnectionManage, daytona.PermissionSandboxesView,
+		daytona.PermissionSandboxesManage, daytona.PermissionSandboxesCreate,
+		daytona.PermissionImagesManage, daytona.PermissionUsageView, daytona.PermissionChatsRun,
+	} {
+		scope := coreaccess.ScopePlatform
+		if key == daytona.PermissionChatsRun {
+			scope = coreaccess.ScopeProject
+		}
+		def, ok := registry.Lookup(key)
+		if !ok || def.Delegable || def.Baseline != coreaccess.BaselineNone || len(def.Scopes) != 1 || def.Scopes[0] != scope {
+			t.Errorf("expected a non-delegable %s permission %s with no baseline access, got %+v", scope, key, def)
+		}
 	}
 }
