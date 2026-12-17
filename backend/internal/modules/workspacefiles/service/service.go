@@ -225,6 +225,9 @@ func (s *Service) Chat(ctx context.Context, caller Caller, id string) (Chat, err
 	if err != nil {
 		return Chat{}, classifyChatError(err)
 	}
+	if meta.RunLocation == chat.RunLocationDaytona {
+		return Chat{}, workspacefiles.ErrSandboxFiles
+	}
 	return Chat{ID: string(meta.ID), Cwd: meta.Cwd}, nil
 }
 
@@ -252,6 +255,23 @@ func (s *Service) CanUpload(ctx context.Context, caller Caller, chatID string) (
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// CheckUploadTarget checks location even when authentication is disabled.
+func (s *Service) CheckUploadTarget(ctx context.Context, id string, authenticationDisabled bool) error {
+	if s.chats == nil {
+		return workspacefiles.ErrChatNotFound
+	}
+	_, err := s.chats.UploadTarget(ctx, chat.ID(id))
+	// Without authentication tus accepts an unknown chat at creation. Completion
+	// resolves the target again and discards the upload if it is still missing.
+	if authenticationDisabled && errors.Is(err, chat.ErrNotFound) {
+		return nil
+	}
+	if errors.Is(err, chat.ErrSandboxUpload) {
+		return workspacefiles.ErrSandboxUpload
+	}
+	return err
 }
 
 // RecordUpload audits the start of an upload of bytes (the Upload-Length the

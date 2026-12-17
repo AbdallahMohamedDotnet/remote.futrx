@@ -3,6 +3,18 @@ package chat
 import "errors"
 
 var (
+	ErrSandboxInvalid         = errors.New("Invalid sandbox settings.")
+	ErrSandboxForbidden       = errors.New("You cannot create this sandbox chat.")
+	ErrSandboxConflict        = errors.New("The sandbox is not ready.")
+	ErrSandboxUnavailable     = errors.New("Daytona is unavailable.")
+	ErrSandboxSettings        = errors.New("Daytona chats cannot change provider, account, working directory or skills.")
+	ErrSandboxFork            = errors.New("Daytona chats cannot be forked.")
+	ErrSandboxUpload          = errors.New("Uploads are unavailable in Daytona chats.")
+	ErrSandboxBinding         = errors.New("This chat cannot be bound to that sandbox.")
+	ErrChatNotEmpty           = errors.New("The chat is no longer empty.")
+	ErrInvalidLocation        = errors.New("Choose a supported run location.")
+	ErrSandboxProject         = errors.New("Choose a project to start a Daytona chat.")
+	ErrSandboxInput           = errors.New("Omit accountId, cwd and selectedSkills for Daytona chats.")
 	ErrInvalidID              = errors.New("invalid chat id")
 	ErrInvalidProvider        = errors.New("invalid chat provider")
 	ErrInvalidRewindTimestamp = errors.New("invalid rewind timestamp")

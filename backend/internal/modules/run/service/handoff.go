@@ -17,6 +17,8 @@ import (
 // that send. It keeps the giver's source snapshot and how far history has
 // been reduced, so a retry continues from the last rejected candidate.
 type Handoff struct {
+	setup             func(harnessservice.Event)
+	remote            bool
 	receiver          harnesscompaction.Config
 	compaction        *Compaction
 	usage             HandoffUsage
@@ -41,6 +43,7 @@ type Handoff struct {
 // Prepare reads before compacting. The only reasons to compact are a measured
 // overflow on the actual outgoing prompt or a safe native rejection on delivery.
 func (h *Handoff) Prepare(ctx context.Context, prepared chat.PreparedRun, dst *harnessservice.RunRequest, adapter harnessservice.HistoryInputAdapter) (string, string, error) {
+	h.remote = dst.Remote
 	h.retryableDelivery = false
 	h.receiver = harnesscompaction.ConfigFor(adapter)
 	recovering := prepared.Source == nil
@@ -217,7 +220,7 @@ func (h *Handoff) mediaSaver(ctx context.Context, id chat.ID, model string) save
 		return func(string, []byte) (string, error) { return "", run.ErrReceiverViewsNoImages }
 	}
 	media := h.compaction.deps.Media
-	if media == nil {
+	if h.remote || media == nil {
 		return nil
 	}
 	return func(mediaType string, data []byte) (string, error) {
@@ -295,7 +298,14 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 	// chat, gets none of it: no export, no giver compaction. The receiver gets
 	// Remote's records of the chat instead, which every participant already
 	// reads. An account home cannot be rebuilt from those records.
-	unavailable := h.giverUnavailable(ctx, src)
+	var unavailable error
+	if dst.Remote {
+		if src.Provider != dst.Provider || src.AccountID != "" || (src.ConversationID != "" && src.ConversationID != dst.ConversationID) {
+			return nil, harness.ErrUnverifiedSession
+		}
+	} else {
+		unavailable = h.giverUnavailable(ctx, src)
+	}
 	if unavailable != nil && dst.RequireAccountHome {
 		return nil, unavailable
 	}
@@ -309,7 +319,7 @@ func (h *Handoff) giverHistory(ctx context.Context, prepared chat.PreparedRun, d
 		h.child, h.direct, h.compacted = nil, nil, nil
 	}
 	if h.child != nil && h.direct == nil {
-		snapshot, err := readExport(ctx, src, h.child.Read, nil)
+		snapshot, err := readExport(ctx, src, h.child.Read, h.setup)
 		if err != nil && !compactionUnavailable(err) {
 			return nil, err
 		}
@@ -416,7 +426,15 @@ func (h *Handoff) export(ctx context.Context, src chat.NativeSource, compact fun
 	if h.usage != nil {
 		observe = h.usage(ctx, src)
 	}
-	return readExport(ctx, src, compact, observe)
+	if h.setup == nil {
+		return readExport(ctx, src, compact, observe)
+	}
+	return readExport(ctx, src, compact, func(e harnessservice.Event) {
+		h.setup(e)
+		if observe != nil {
+			observe(e)
+		}
+	})
 }
 
 // compactOnReceiver returns the archived receiver session that compacted the

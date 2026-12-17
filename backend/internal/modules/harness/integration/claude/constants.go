@@ -42,6 +42,15 @@ const (
 	signInInstructions = "Starts `claude auth login --claudeai` on the host. Sign in with your Anthropic subscription; credentials are shared with project containers."
 )
 
+// remoteKey describes the model key of a remote machine: the machine holds a
+// placeholder for Anthropic's key in remoteKeyVariable, and remoteKeyInstructions
+// tell the user what to do when it is refused or missing.
+const (
+	remoteKeyProvider     = "anthropic"
+	remoteKeyVariable     = "ANTHROPIC_API_KEY"
+	remoteKeyInstructions = "The model key for remote machines was refused or is missing. Ask an administrator to check it."
+)
+
 // loginURLPattern matches the sign-in link `claude auth login` prints. The
 // CLI prints it as an OSC 8 terminal hyperlink, so the match stops at the
 // ESC and BEL bytes around it; otherwise they end up in the OAuth state.

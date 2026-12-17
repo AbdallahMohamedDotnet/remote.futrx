@@ -5,6 +5,9 @@ package chat
 
 import "time"
 
+// RunLocationDaytona selects a persistent sandbox for a project chat.
+const RunLocationDaytona = "daytona"
+
 // The chat routes and the chat socket. ResourceRoute is followed by a chat
 // ID, and then optionally by one of the chat's routes, such as events.
 const (

@@ -35,6 +35,8 @@ import (
 //     Remote sends Claude text and skills alone and gives it no MCP servers
 //     or controls yet.
 //   - An API key or a cloud provider: Remote offers only the subscription.
+//     A remote machine is the exception: it runs on the placeholder key
+//     its environment holds in ANTHROPIC_API_KEY, which Remote never sends.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:                service.ProviderClaude,
@@ -48,27 +50,30 @@ func manifest() adapter.Manifest {
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-			ID:           signInMethod,
-			Label:        signInLabel,
-			Kind:         adapter.AuthPastedCode,
-			Instructions: signInInstructions,
-			Login: adapter.LoginCommand{
-				Args:         []string{"auth", "login", "--claudeai"},
-				Env:          []string{fullSignInLinkEnv},
-				URLPattern:   loginURLPattern,
-				ReadyTimeout: loginReadyTimeout,
-				Timeout:      loginTimeout,
-			},
-			Credentials: adapter.Credentials{
-				Files:      []string{credentialsFile, globalConfigFile},
-				AuthPolicy: adapter.ManagedOAuth(),
-				// The CLI keeps a login's tokens under
-				// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
-				StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_OAUTH_SCOPES", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
-			},
-			SavedAccounts: true,
-		}}},
+		Auth: adapter.Auth{
+			Methods: []adapter.SignInMethod{{
+				ID:           signInMethod,
+				Label:        signInLabel,
+				Kind:         adapter.AuthPastedCode,
+				Instructions: signInInstructions,
+				Login: adapter.LoginCommand{
+					Args:         []string{"auth", "login", "--claudeai"},
+					Env:          []string{fullSignInLinkEnv},
+					URLPattern:   loginURLPattern,
+					ReadyTimeout: loginReadyTimeout,
+					Timeout:      loginTimeout,
+				},
+				Credentials: adapter.Credentials{
+					Files:      []string{credentialsFile, globalConfigFile},
+					AuthPolicy: adapter.ManagedOAuth(),
+					// The CLI keeps a login's tokens under
+					// CLAUDE_SECURESTORAGE_CONFIG_DIR when set, outside the home.
+					StripEnv: []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_OAUTH_REFRESH_TOKEN", "CLAUDE_CODE_OAUTH_SCOPES", "CLAUDE_SECURESTORAGE_CONFIG_DIR"},
+				},
+				SavedAccounts: true,
+			}},
+			RemoteKey: adapter.RemoteKey{Provider: remoteKeyProvider, EnvVar: remoteKeyVariable, Instructions: remoteKeyInstructions},
+		},
 		Home: adapter.Home{
 			Dir:    homeDir,
 			EnvVar: homeVariable,

@@ -317,6 +317,7 @@ func remoteTreeHolds(needle string, roots ...string) []string {
 // the backend-issued variables, the user home, and the workspace arrived.
 func TestRemoteRunCompletesWithoutSendingTheKey(t *testing.T) {
 	rp := remoteNewProvider(t, false, true)
+	rp.server.host.SendSecrets = true
 	rp.projects.secrets = []service.ProjectSecret{{Key: "PROJECT_SECRET", Value: "project-secret-value"}}
 	runsBefore := remoteRunDirs()
 	foldersBefore := remoteFolders()

@@ -37,6 +37,8 @@ var (
 
 // Finishing an upload.
 var (
+	ErrSandboxFiles           = errors.New("Host workspace files are unavailable in Daytona chats.")
+	ErrSandboxUpload          = errors.New("Uploads are unavailable in Daytona chats.")
 	ErrUploadChatRequired     = errors.New("upload metadata missing chatId")
 	ErrUploadFilenameRequired = errors.New("upload metadata missing filename")
 	ErrInvalidFilename        = errors.New("invalid filename")

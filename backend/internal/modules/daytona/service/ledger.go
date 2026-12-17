@@ -48,11 +48,16 @@ func (l ledger) reserve(ctx context.Context, conn daytona.Connection, ident iden
 		owned, total := 0, 0
 		for _, record := range state.InProject(conn.ProjectID) {
 			if record.OwnedBy(ident.email, ident.registeredAt) && record.IdempotencyKey == key {
-				if record.RequestHash != input.Hash() {
+				if record.ChatID != input.ChatID || record.RequestHash != input.Hash() {
 					return daytona.ErrIdempotencyConflict
 				}
 				got = reservation{record: record, existing: true}
 				return nil
+			}
+			// A lost binding response must not let another caller allocate
+			// a second sandbox for this chat under their own key.
+			if input.ChatID != "" && record.ChatID == input.ChatID {
+				return daytona.ErrIdempotencyConflict
 			}
 			if record.DeletingAt != 0 {
 				continue
@@ -71,7 +76,7 @@ func (l ledger) reserve(ctx context.Context, conn daytona.Connection, ident iden
 		got.record = daytona.Record{
 			ID: id, DaytonaProjectID: conn.ProjectID,
 			OwnerEmail: ident.email, OwnerRegisteredAt: ident.registeredAt,
-			ProjectID: input.ProjectID, Name: input.Name,
+			ChatID: input.ChatID, ProjectID: input.ProjectID, Name: input.Name,
 			IdempotencyKey: key, RequestHash: input.Hash(),
 			Spec: spec, CreatedAt: l.now().UnixMilli(),
 		}

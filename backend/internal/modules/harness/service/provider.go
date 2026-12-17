@@ -71,7 +71,14 @@ type RunRequest struct {
 	TrackInputAcceptance bool
 	// RequireAccountHome permits a resume only inside the selected account's isolated CLI home.
 	RequireAccountHome bool
-	Provider           ProviderID
+	// Remote says the run must execute on the machine the project's
+	// RemoteHostResolver names, never in a container or on this server. The
+	// machine already holds a placeholder for the model key, so no account,
+	// login, or key on this server is read, reserved, or sent. A harness
+	// without a RemoteKey, a request that names an account or requires an
+	// account home, and one without a project are refused.
+	Remote   bool
+	Provider ProviderID
 	// AccountID selects a saved provider account for this run. An empty value
 	// keeps the provider's current active account for backwards compatibility.
 	AccountID      string

@@ -263,3 +263,24 @@ const ImageReady = "ready"
 // VerifyTimeout bounds how long saving or testing a connection waits for
 // Daytona.
 const VerifyTimeout = 15 * time.Second
+
+// ChatOptionsRoute previews the choices for a new project chat.
+const ChatOptionsRoute = "/api/daytona/chat-options"
+
+// LabelChat links a sandbox to a chat for operator identification.
+const LabelChat = "futrx.chat"
+
+// StartupTimeout bounds waiting for a sandbox to finish booting.
+const StartupTimeout = 3 * time.Minute
+
+// Workspace limits bound editor payloads, terminal frames and preview grants.
+const (
+	WorkspaceFileBytes  = 1 << 20
+	WorkspaceFrameBytes = 64 << 10
+	WorkspacePreviewTTL = time.Minute
+	WorkspaceList       = "daytona.sandbox.files.list"
+	WorkspaceRead       = "daytona.sandbox.file.read"
+	WorkspaceWrite      = "daytona.sandbox.file.write"
+	WorkspaceTerminal   = "daytona.sandbox.terminal"
+	WorkspacePreview    = "daytona.sandbox.preview"
+)

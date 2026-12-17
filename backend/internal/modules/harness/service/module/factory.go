@@ -85,6 +85,12 @@ type Descriptor struct {
 	// Pairing is set for a module that runs one harness's CLI against a
 	// third-party vendor's models.
 	Pairing *Pairing
+	// RemoteKeyProvider is the model provider whose placeholder key a remote
+	// machine holds for this harness (adapter.RemoteKey.Provider), or empty
+	// when the harness cannot run on a remote machine. It lets the
+	// composition ask which harness runs on which key; it is not sent to
+	// browsers.
+	RemoteKeyProvider string `json:"-"`
 }
 
 // BuildDependencies are application-owned collaborators supplied once when a

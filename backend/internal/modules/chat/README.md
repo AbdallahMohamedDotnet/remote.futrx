@@ -111,3 +111,17 @@ project`.
   [chat cleanup during project deletion](../project/service/chat_deletion.go).
 - `storage.WithAvailableDiskSpace` exists so tests can make the space
   reclaim defer for lack of disk space.
+
+## Daytona project chats
+
+POST /api/chats accepts `runLocation: "daytona"` with a project and supported
+provider. The server checks project creation and Daytona authorization and
+pins the repository in private metadata. The first run binds the sandbox ID
+once. Rewind preserves both. These chats allow same-provider settings changes
+but reject forks, local accounts, working directories, skills and uploads.
+Deleting the chat leaves its sandbox intact.
+
+DELETE /api/chats/{id}?onlyIfEmpty=true refuses active runs, retained history
+and dependent branches under the run gate and a storage transaction. Completed
+uploads share the workspace's .uploads directory without a chat reference
+in conversation storage, so this check cannot detect them.

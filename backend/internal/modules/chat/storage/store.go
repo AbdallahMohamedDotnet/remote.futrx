@@ -52,6 +52,12 @@ type Store struct {
 	closeErr    error
 }
 
+// storedMeta adds private server fields to the chat's public JSON shape.
+type storedMeta struct {
+	chat.Meta
+	Repository *chat.Repository `json:"repository,omitempty"`
+}
+
 // rowQuerier runs a query for one row: a database or a transaction.
 type rowQuerier interface {
 	QueryRowContext(context.Context, string, ...any) *sql.Row
@@ -168,10 +174,15 @@ func normalizeMeta(meta chat.Meta) chat.Meta {
 	return meta
 }
 
+// encodeMeta includes the pinned repository only in storage, never in chat responses.
+func encodeMeta(meta chat.Meta) ([]byte, error) {
+	return json.Marshal(storedMeta{meta, meta.Repository})
+}
+
 // mergeMeta encodes meta over the stored raw metadata, keeping only the
 // fields Meta does not know.
 func mergeMeta(meta chat.Meta, raw []byte) ([]byte, error) {
-	encoded, err := json.Marshal(meta)
+	encoded, err := encodeMeta(meta)
 	if err != nil {
 		return nil, err
 	}
@@ -211,10 +222,12 @@ func metaFields() []string {
 
 // decodeMeta decodes stored chat metadata and normalizes it.
 func decodeMeta(raw []byte) (chat.Meta, error) {
-	var meta chat.Meta
-	if err := json.Unmarshal(raw, &meta); err != nil {
-		return meta, err
+	var stored storedMeta
+	if err := json.Unmarshal(raw, &stored); err != nil {
+		return chat.Meta{}, err
 	}
+	meta := stored.Meta
+	meta.Repository = stored.Repository
 	meta.Provider = chat.NormalizeProvider(meta.Provider)
 	meta.NormalizeSessions()
 	meta.ReasoningEffort = chat.NormalizeReasoningEffort(meta.ReasoningEffort)
@@ -420,7 +433,7 @@ func (s *Store) createChatTx(ctx context.Context, tx *sql.Tx, meta chat.Meta, ra
 	encoded := rawMeta
 	var err error
 	if len(encoded) == 0 {
-		encoded, err = json.Marshal(meta)
+		encoded, err = encodeMeta(meta)
 		if err != nil {
 			return "", err
 		}

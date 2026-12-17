@@ -265,7 +265,9 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("open harness assignments: %w", err)
 	}
+	remoteChats := &sandboxBridge{}
 	harnessRuntime, err := deps.HarnessModules.Build(harnessmodule.BuildDependencies{
+		RemoteHosts:           remoteChats,
 		Projects:              harnessProjectResolver{projects: projectService},
 		Containers:            deps.HarnessContainers,
 		APIKeys:               harnessCredentials,
@@ -284,10 +286,11 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	})
 
 	chatService := chatservice.New(
-		chats,
+		conditionalChatRepository{chats},
 		chatProjectResolver{projects: projectService},
 		runs,
 		chatservice.WithAudit(auditLog),
+		chatservice.WithSandboxChats(remoteChats),
 		chatservice.WithTranscriptEventSource(deps.Chats),
 		chatservice.WithTranscriptEventWindowSource(deps.Chats),
 		chatservice.WithTranscriptReader(deps.Chats),
@@ -468,6 +471,11 @@ func newServices(ctx context.Context, deps serviceDependencies) (serverServices,
 	if err != nil {
 		return serverServices{}, fmt.Errorf("init daytona: %w", err)
 	}
+	remoteChats.chats, remoteChats.daytona = chatService, daytonaService
+	daytonaService.SetChatSources(daytonaservice.ChatSources{Member: projectService.HasAccess, Admin: userService.IsAdmin, Inspect: projectInspection(projectService), Provider: func(id string) string {
+		descriptor, _ := deps.HarnessModules.Descriptor(id)
+		return descriptor.RemoteKeyProvider
+	}})
 	mailer := emailservice.NewMailer(emailService, emailservice.NewUserDirectory(userService))
 
 	return serverServices{

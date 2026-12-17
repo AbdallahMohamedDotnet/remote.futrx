@@ -109,6 +109,23 @@ func (s branchStore) RewindBranch(ctx context.Context, id chat.ID, before int64)
 	if first.Valid {
 		cutoff = first.Int64 - 1
 	}
+	meta, raw, err := readMeta(ctx, tx, id)
+	if err != nil {
+		return err
+	}
+	// Setup can precede the first prompt. Drop that prefix with the prompt.
+	if meta.RunLocation == chat.RunLocationDaytona && first.Valid && cutoff > 0 {
+		var setupOnly bool
+		err = tx.QueryRowContext(ctx, chat.LineageSQL+`SELECT NOT EXISTS (
+ SELECT 1 FROM lineage l JOIN events e ON e.branch_id=l.id WHERE e.seq<=l.max_seq
+ AND (e.event_type!='system' OR coalesce(json_extract(e.payload_json,'$.subtype'),'')!='daytona_setup'))`, parent, cutoff).Scan(&setupOnly)
+		if err != nil {
+			return err
+		}
+		if setupOnly {
+			cutoff = 0
+		}
+	}
 	// Respect actual sequence gaps in legacy imports; the bookmark is a valid
 	// retained event boundary rather than a number without a corresponding row.
 	var retained, lastT int64
@@ -123,10 +140,6 @@ func (s branchStore) RewindBranch(ctx context.Context, id chat.ID, before int64)
 	}
 	branch := newID()
 	_, err = tx.ExecContext(ctx, "INSERT INTO branches(id,chat_id,parent_branch_id,fork_seq,last_seq,last_turn_ordinal) VALUES(?,?,?,?,?,?)", branch, id, parent, cutoff, cutoff, ordinal)
-	if err != nil {
-		return err
-	}
-	meta, raw, err := readMeta(ctx, tx, id)
 	if err != nil {
 		return err
 	}
@@ -149,6 +162,16 @@ func (s branchStore) RewindBranch(ctx context.Context, id chat.ID, before int64)
 // Delete removes the chat, its import checkpoint, and each of its branches
 // that no other chat still forks from.
 func (s branchStore) Delete(ctx context.Context, id chat.ID) error {
+	return s.deleteChat(ctx, id, false)
+}
+
+// DeleteIfEmpty refuses retained history or any dependent branch.
+func (s branchStore) DeleteIfEmpty(ctx context.Context, id chat.ID) error {
+	return s.deleteChat(ctx, id, true)
+}
+
+// deleteChat keeps the optional emptiness check in the deletion transaction.
+func (s branchStore) deleteChat(ctx context.Context, id chat.ID, onlyIfEmpty bool) error {
 	if !chat.ValidID(id) {
 		return chat.ErrInvalidID
 	}
@@ -159,6 +182,23 @@ func (s branchStore) Delete(ctx context.Context, id chat.ID) error {
 		return err
 	}
 	defer tx.Rollback()
+	if onlyIfEmpty {
+		var occupied bool
+		err = tx.QueryRowContext(ctx, `SELECT EXISTS (
+ SELECT 1 FROM branches b WHERE b.chat_id=c.id AND (
+ b.last_seq>0 OR EXISTS (SELECT 1 FROM events e WHERE e.branch_id=b.id)
+ OR EXISTS (SELECT 1 FROM branches child WHERE child.parent_branch_id=b.id))
+ ) FROM chats c WHERE c.id=?`, id).Scan(&occupied)
+		if errors.Is(err, sql.ErrNoRows) {
+			return chat.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if occupied {
+			return chat.ErrChatNotEmpty
+		}
+	}
 	// Import checkpoints are bookkeeping, not a reason to retain a deleted chat.
 	if _, err = tx.ExecContext(ctx, "DELETE FROM conversation_imports WHERE chat_id=?", id); err != nil {
 		return err

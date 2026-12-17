@@ -10,6 +10,7 @@ import (
 
 // CreateInput is what a new chat may set.
 type CreateInput struct {
+	RunLocation     string          `json:"runLocation,omitempty"`
 	Title           string          `json:"title,omitempty"`
 	Cwd             string          `json:"cwd,omitempty"`
 	Provider        chat.Provider   `json:"provider,omitempty"`

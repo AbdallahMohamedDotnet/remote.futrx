@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	coreaccess "github.com/futrx-com/remote.futrx.com/internal/core/access"
 	"github.com/futrx-com/remote.futrx.com/internal/core/audit"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/chat"
 	chatservice "github.com/futrx-com/remote.futrx.com/internal/modules/chat/service"
@@ -263,7 +264,7 @@ func (s *Service) Start(input StartInput, emitTransient func(ChatEvent)) (RunHan
 	if s.accountAccess != nil {
 		parentCtx = accountActorContext(parentCtx, input)
 		meta, err := s.store.Get(parentCtx, input.ChatID)
-		if err == nil {
+		if err == nil && meta.RunLocation == "" {
 			_, err = s.accountAccess.Resolve(parentCtx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		}
 		if err != nil {
@@ -394,7 +395,19 @@ func (s *Service) runPromptAs(
 		return err
 	}
 
-	if s.accountAccess != nil {
+	remote := meta.RunLocation != ""
+	if remote {
+		ctx = accountActorContext(ctx, input)
+		if actor, ok := coreaccess.ActorFromContext(ctx); !ok || actor.IsSystem() {
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: coreaccess.ErrActorRequired.Error()})
+			return coreaccess.ErrActorRequired
+		}
+		if meta.RunLocation != chat.RunLocationDaytona || meta.ProjectID == "" || meta.AccountID != "" || meta.SetupRepair {
+			err := errors.New("This chat cannot run on its remote machine.")
+			emitTransient(ChatEvent{T: time.Now().UnixMilli(), Type: "error", Message: err.Error()})
+			return err
+		}
+	} else if s.accountAccess != nil {
 		ctx = accountActorContext(ctx, input)
 		selected, err := s.accountAccess.Resolve(ctx, harnessservice.ProviderID(meta.Provider), meta.AccountID)
 		if err != nil {
@@ -424,7 +437,9 @@ func (s *Service) runPromptAs(
 	// Codex-harness tools and MCP servers use this request cwd when they spawn.
 	cwd := meta.Cwd
 	var rules harnessservice.ProjectInstructions
-	if meta.ProjectID != "" {
+	if remote {
+		cwd = ""
+	} else if meta.ProjectID != "" {
 		cwd = harnessservice.ProjectWorkspacePath
 		rules, err = s.instructions.forProject(ctx, s.projects, project.ID(meta.ProjectID))
 		if err != nil {
@@ -432,7 +447,7 @@ func (s *Service) runPromptAs(
 			return err
 		}
 	}
-	if cwd == "" {
+	if !remote && cwd == "" {
 		cwd = s.homeDir
 		if cwd == "" {
 			cwd = "/root"
@@ -453,7 +468,10 @@ func (s *Service) runPromptAs(
 		}
 	}
 	runtimeEnv := map[string]string(nil)
-	if descriptor.Features.ApplicationTools && s.applicationTools != nil {
+	if remote {
+		descriptor.Features.Skills = harnessmodule.SkillsNone
+	}
+	if !remote && descriptor.Features.ApplicationTools && s.applicationTools != nil {
 		access, err := s.applicationTools.IssueApplicationTools(ctx, ApplicationToolRequest{
 			Actor: input.Actor, ChatID: id, ProjectID: project.ID(meta.ProjectID),
 			ApplicationInstanceID: input.ApplicationInstanceID, ApplicationRequestID: input.ApplicationRequestID,
@@ -552,6 +570,7 @@ func (s *Service) runPromptAs(
 		meta:     meta,
 		ledger:   ledger,
 		request: harnessservice.RunRequest{
+			Remote:               remote,
 			Provider:             providerID,
 			AccountID:            meta.AccountID,
 			ConversationID:       string(id),

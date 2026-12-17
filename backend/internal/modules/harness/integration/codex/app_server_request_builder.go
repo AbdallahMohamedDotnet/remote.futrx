@@ -23,9 +23,12 @@ func buildAppServerThreadRequest(req service.RunRequest) appServerThreadRequest 
 			ServiceName:    "remote-futrx",
 		},
 	}
+	if req.Remote {
+		request.Params.ModelProvider = remoteProvider
+	}
 	if req.ExportsContext() {
 		if req.ContextOperation == service.CompactContext {
-			request.Params.ModelProvider = compactModelProvider(req.Provider)
+			request.Params.ModelProvider = compactModelProvider(req)
 		}
 		request.Params.DeferGoalContinuation = true
 	}

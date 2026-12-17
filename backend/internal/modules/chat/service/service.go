@@ -27,6 +27,7 @@ import (
 // provider account, audits creation and deletion, and reads and searches
 // their history.
 type Service struct {
+	sandboxChats     SandboxChats
 	accountAccess    AccountAccess
 	selectionMu      sync.Mutex
 	authorizer       Authorizer
@@ -44,6 +45,16 @@ type Service struct {
 	sessions         SessionPolicy
 	providers        ProviderPolicy
 	homeDir          string
+}
+
+// SandboxChats authorizes the caller and pins the project source without starting a sandbox.
+type SandboxChats interface {
+	Authorize(context.Context, chat.ProjectID, chat.Provider) (chat.Repository, error)
+}
+
+// EmptyChatDeleter checks history and deletes in one transaction.
+type EmptyChatDeleter interface {
+	DeleteIfEmpty(context.Context, chat.ID) error
 }
 
 // SessionPolicy supplies provider-native behavior from the agent module
@@ -177,6 +188,11 @@ type CopiedEventAppender interface {
 
 // Option configures an optional chat-service collaborator.
 type Option func(*Service)
+
+// WithSandboxChats enables project chats in Daytona.
+func WithSandboxChats(port SandboxChats) Option {
+	return func(s *Service) { s.sandboxChats = port }
+}
 
 // WithCopiedEventAppender preserves copied history without raising the side
 // effects reserved for newly produced events.
@@ -322,11 +338,25 @@ func (s *Service) Get(ctx context.Context, id chat.ID) (chat.Meta, error) {
 // Create creates a chat when the caller may create one in its project (or
 // outside any), and audits it.
 func (s *Service) Create(ctx context.Context, in CreateInput) (chat.Meta, error) {
+	switch in.RunLocation {
+	case "":
+	case chat.RunLocationDaytona:
+		if strings.TrimSpace(string(in.ProjectID)) == "" {
+			return chat.Meta{}, chat.ErrSandboxProject
+		}
+		if in.AccountID != "" || in.Cwd != "" || in.SelectedSkills != nil {
+			return chat.Meta{}, chat.ErrSandboxInput
+		}
+	default:
+		return chat.Meta{}, chat.ErrInvalidLocation
+	}
 	if err := s.requireCreate(ctx, in.ProjectID); err != nil {
 		return chat.Meta{}, err
 	}
 	meta, err := s.create(ctx, in)
-	s.recordChat(ctx, coreaudit.ActionChatCreate, meta, meta.ID, err)
+	auditMeta := meta
+	auditMeta.RunLocation = in.RunLocation
+	s.recordChat(ctx, coreaudit.ActionChatCreate, auditMeta, meta.ID, err)
 	return meta, err
 }
 
@@ -343,6 +373,9 @@ func (s *Service) Fork(ctx context.Context, id chat.ID) (chat.Meta, error) {
 	}
 	if err := s.requireCreate(ctx, src.ProjectID); err != nil {
 		return chat.Meta{}, err
+	}
+	if src.RunLocation == chat.RunLocationDaytona {
+		return chat.Meta{}, chat.ErrSandboxFork
 	}
 	if err := s.requireAccount(ctx, src.Provider, src.AccountID); err != nil {
 		return chat.Meta{}, err
@@ -422,36 +455,38 @@ func (s *Service) Update(ctx context.Context, id chat.ID, in UpdateInput) (chat.
 	}
 
 	var nextProvider chat.Provider
-	if in.Provider != nil {
+	if in.Provider != nil || in.AccountID != nil || in.Cwd != nil || in.SelectedSkills != nil {
 		current, err := s.repo.Get(ctx, id)
 		if err != nil {
 			return chat.Meta{}, err
 		}
-		var valid bool
-		nextProvider, valid = s.providerForScope(*in.Provider, current.ProjectID)
-		if !valid {
-			return chat.Meta{}, chat.ErrInvalidProvider
+		if in.Provider != nil {
+			var valid bool
+			nextProvider, valid = s.providerForScope(*in.Provider, current.ProjectID)
+			if !valid {
+				return chat.Meta{}, chat.ErrInvalidProvider
+			}
+		}
+		if current.RunLocation == chat.RunLocationDaytona {
+			if in.Provider != nil && nextProvider != current.Provider ||
+				in.AccountID != nil && *in.AccountID != "" || in.Cwd != nil ||
+				in.SelectedSkills != nil && len(*in.SelectedSkills) != 0 {
+				return chat.Meta{}, chat.ErrSandboxSettings
+			}
+		} else if in.Provider != nil || in.AccountID != nil {
+			selectedProvider, selectedID := current.Provider, current.AccountID
+			if in.Provider != nil && nextProvider != current.Provider {
+				selectedProvider = nextProvider
+				selectedID = ""
+			}
+			if in.AccountID != nil {
+				selectedID = strings.TrimSpace(*in.AccountID)
+			}
+			if err := s.requireAccount(ctx, selectedProvider, selectedID); err != nil {
+				return chat.Meta{}, err
+			}
 		}
 	}
-
-	if in.Provider != nil || in.AccountID != nil {
-		current, err := s.repo.Get(ctx, id)
-		if err != nil {
-			return chat.Meta{}, err
-		}
-		selectedProvider, selectedID := current.Provider, current.AccountID
-		if in.Provider != nil && nextProvider != current.Provider {
-			selectedProvider = nextProvider
-			selectedID = ""
-		}
-		if in.AccountID != nil {
-			selectedID = strings.TrimSpace(*in.AccountID)
-		}
-		if err := s.requireAccount(ctx, selectedProvider, selectedID); err != nil {
-			return chat.Meta{}, err
-		}
-	}
-
 	meta, err := s.repo.Update(ctx, id, func(m *chat.Meta) {
 		if in.Title != nil {
 			m.Title = strings.TrimSpace(*in.Title)
@@ -506,6 +541,31 @@ func (s *Service) Update(ctx context.Context, id chat.ID, in UpdateInput) (chat.
 	return s.withRunning(meta), nil
 }
 
+// BindSandbox atomically sets the first sandbox ID. Retries may only repeat that ID.
+func (s *Service) BindSandbox(ctx context.Context, id chat.ID, sandboxID string) error {
+	if !chat.ValidID(id) {
+		return chat.ErrInvalidID
+	}
+	if strings.TrimSpace(sandboxID) == "" {
+		return chat.ErrSandboxBinding
+	}
+	var conflict bool
+	_, err := s.repo.Update(ctx, id, func(m *chat.Meta) {
+		if m.RunLocation != chat.RunLocationDaytona || m.SandboxID != "" && m.SandboxID != sandboxID {
+			conflict = true
+			return
+		}
+		m.SandboxID = sandboxID
+	})
+	if err != nil {
+		return err
+	}
+	if conflict {
+		return chat.ErrSandboxBinding
+	}
+	return nil
+}
+
 // MarkRead marks the chat read up to its last message.
 func (s *Service) MarkRead(ctx context.Context, id chat.ID) (chat.Meta, error) {
 	if !chat.ValidID(id) {
@@ -543,6 +603,34 @@ func (s *Service) MarkUnread(ctx context.Context, id chat.ID) (chat.Meta, error)
 func (s *Service) Delete(ctx context.Context, id chat.ID) error {
 	existing, _ := s.repo.Get(ctx, id)
 	err := s.delete(ctx, id)
+	s.recordChat(ctx, coreaudit.ActionChatDelete, existing, id, err)
+	return err
+}
+
+// DeleteIfEmpty serializes the history check and deletion with run admission.
+func (s *Service) DeleteIfEmpty(ctx context.Context, id chat.ID) error {
+	if !chat.ValidID(id) {
+		return chat.ErrInvalidID
+	}
+	existing, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	store, ok := s.repo.(EmptyChatDeleter)
+	if !ok {
+		return chat.ErrChatNotEmpty
+	}
+	mutate := func() error { return store.DeleteIfEmpty(ctx, id) }
+	if gate, ok := s.runs.(IdleChatMutator); ok {
+		err = gate.MutateIdle(id, mutate)
+		if errors.Is(err, chat.ErrChatRunning) {
+			err = chat.ErrChatNotEmpty
+		}
+	} else if s.runs == nil {
+		err = mutate()
+	} else {
+		err = chat.ErrChatNotEmpty
+	}
 	s.recordChat(ctx, coreaudit.ActionChatDelete, existing, id, err)
 	return err
 }
@@ -604,6 +692,9 @@ func (s *Service) UploadTarget(ctx context.Context, id chat.ID) (string, error) 
 		return "", err
 	}
 
+	if meta.RunLocation == chat.RunLocationDaytona {
+		return "", chat.ErrSandboxUpload
+	}
 	// Anchor uploads at the project's stable workspace root, not the chat's
 	// live cwd: a fixed root keeps the stored path
 	// constant so the frontend can predict it exactly, and the .uploads/
@@ -766,6 +857,9 @@ func (s *Service) recordChat(ctx context.Context, action string, meta chat.Meta,
 	}
 	target := coreaudit.Target{Type: coreaudit.TargetChat, ID: string(id), Name: meta.Title}
 	entryMeta := coreaudit.Meta{}
+	if meta.RunLocation != "" {
+		entryMeta["runLocation"] = meta.RunLocation
+	}
 	if meta.ProjectID != "" {
 		entryMeta["projectId"] = string(meta.ProjectID)
 	}
@@ -790,11 +884,21 @@ func (s *Service) create(ctx context.Context, in CreateInput) (chat.Meta, error)
 		return chat.Meta{}, chat.ErrInvalidProvider
 	}
 
-	if err := s.requireAccount(ctx, provider, in.AccountID); err != nil {
+	var repository *chat.Repository
+	if in.RunLocation == chat.RunLocationDaytona {
+		if s.sandboxChats == nil {
+			return chat.Meta{}, chat.ErrSandboxUnavailable
+		}
+		source, err := s.sandboxChats.Authorize(ctx, in.ProjectID, provider)
+		if err != nil {
+			return chat.Meta{}, err
+		}
+		repository = &source
+	} else if err := s.requireAccount(ctx, provider, in.AccountID); err != nil {
 		return chat.Meta{}, err
 	}
 	cwd := strings.TrimSpace(in.Cwd)
-	if cwd == "" && in.ProjectID != "" && s.projects != nil {
+	if in.RunLocation == "" && cwd == "" && in.ProjectID != "" && s.projects != nil {
 		projectCwd, err := s.projects.WorkspaceForProject(ctx, in.ProjectID)
 		if err != nil {
 			return chat.Meta{}, err
@@ -803,6 +907,8 @@ func (s *Service) create(ctx context.Context, in CreateInput) (chat.Meta, error)
 	}
 
 	meta, err := s.repo.Create(ctx, chat.Meta{
+		RunLocation:     in.RunLocation,
+		Repository:      repository,
 		Title:           title,
 		Provider:        provider,
 		AccountID:       strings.TrimSpace(in.AccountID),

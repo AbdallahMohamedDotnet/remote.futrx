@@ -23,6 +23,7 @@ import (
 // handlers only say who is calling. It authorizes each call, hands the work
 // to the part that knows it, and records the outcome.
 type Service struct {
+	chatSources ChatSources
 	store       Store
 	remote      Remote
 	access      access
@@ -512,4 +513,22 @@ func (s *Service) List(ctx context.Context, caller coreaccess.Caller, scope, cur
 		s.audit.record(ctx, caller, coreaudit.ActionDaytonaSandboxesList, sandboxTarget("", ""), "", err)
 	}
 	return page, err
+}
+
+// SetChatSources wires the project and harness catalogs before serving requests.
+func (s *Service) SetChatSources(sources ChatSources) { s.chatSources = sources }
+
+// ChatOptions lists the harnesses available to this project member.
+func (s *Service) ChatOptions(ctx context.Context, caller coreaccess.Caller, id string) (daytona.ChatOptions, error) {
+	return (chatPolicy{s}).ChatOptions(ctx, caller, id)
+}
+
+// AuthorizeChat returns a validated repository snapshot for a new chat.
+func (s *Service) AuthorizeChat(ctx context.Context, caller coreaccess.Caller, id, provider string) (daytona.Repository, error) {
+	return (chatPolicy{s}).AuthorizeChat(ctx, caller, id, provider)
+}
+
+// PrepareTurn binds a sandbox and returns the launcher a short-lived SSH grant.
+func (s *Service) PrepareTurn(ctx context.Context, t Turn) (daytona.AgentTarget, error) {
+	return (turnSetup{chatPolicy{s}}).PrepareTurn(ctx, t)
 }

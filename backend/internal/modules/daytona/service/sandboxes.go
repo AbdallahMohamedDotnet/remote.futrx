@@ -210,6 +210,7 @@ func present(v viewer, operate bool, record *daytona.Record, remote daytona.Remo
 	if record != nil {
 		sandbox.OwnerEmail = record.OwnerEmail
 		sandbox.ProjectID = record.ProjectID
+		sandbox.ChatID = record.ChatID
 		sandbox.Owned = v.ident.registered && record.OwnedBy(v.ident.email, v.ident.registeredAt)
 		if sandbox.Name == "" {
 			sandbox.Name = record.Name

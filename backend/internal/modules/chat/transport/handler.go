@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -84,10 +85,27 @@ func (h *Handler) HandleCollection(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendJSON(w, http.StatusOK, metas)
 
 	case http.MethodPost:
-		var in service.CreateInput
-		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&in); err != nil && err != io.EOF {
+		var body json.RawMessage
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<16)).Decode(&body); err != nil && err != io.EOF {
 			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
 			return
+		}
+		var in service.CreateInput
+		if len(body) > 0 && json.Unmarshal(body, &in) != nil {
+			coretransport.SendErr(w, http.StatusBadRequest, "invalid json")
+			return
+		}
+		if in.RunLocation == chat.RunLocationDaytona {
+			// Even empty or null local settings must be omitted on creation.
+			var local struct {
+				AccountID      json.RawMessage `json:"accountId"`
+				Cwd            json.RawMessage `json:"cwd"`
+				SelectedSkills json.RawMessage `json:"selectedSkills"`
+			}
+			if err := json.Unmarshal(body, &local); err != nil || local.AccountID != nil || local.Cwd != nil || local.SelectedSkills != nil {
+				sendChatError(w, chat.ErrSandboxInput)
+				return
+			}
 		}
 		meta, err := h.access.Create(r.Context(), in, email, isAdmin)
 		if err != nil {
@@ -161,7 +179,17 @@ func (h *Handler) HandleResource(w http.ResponseWriter, r *http.Request) {
 		coretransport.SendJSON(w, http.StatusOK, updated)
 
 	case http.MethodDelete:
-		if err := h.chats.Delete(r.Context(), id); err != nil {
+		query, parseErr := url.ParseQuery(r.URL.RawQuery)
+		values, conditional := query["onlyIfEmpty"]
+		if parseErr != nil || conditional && (len(values) != 1 || values[0] != "true") {
+			coretransport.SendErr(w, http.StatusBadRequest, "onlyIfEmpty must be true.")
+			return
+		}
+		remove := h.chats.Delete
+		if conditional {
+			remove = h.chats.DeleteIfEmpty
+		}
+		if err := remove(r.Context(), id); err != nil {
 			sendChatError(w, err)
 			return
 		}
@@ -202,11 +230,16 @@ func int64Query(r *http.Request, key string, fallback int64) int64 {
 func sendChatError(w http.ResponseWriter, err error) {
 	var unavailable *chat.AccountUnavailableError
 	switch {
+	case errors.Is(err, chat.ErrSandboxUnavailable):
+		coretransport.SendErr(w, http.StatusServiceUnavailable, err.Error())
+	case errors.Is(err, chat.ErrSandboxForbidden):
+		coretransport.SendErr(w, http.StatusForbidden, err.Error())
 	case errors.As(err, &unavailable):
 		coretransport.SendErr(w, http.StatusForbidden, unavailable.Error())
 	case service.IsPermissionDenied(err):
 		coretransport.SendErr(w, http.StatusForbidden, "permission denied")
-	case errors.Is(err, chat.ErrInvalidID),
+	case errors.Is(err, chat.ErrSandboxInvalid), errors.Is(err, chat.ErrInvalidLocation),
+		errors.Is(err, chat.ErrSandboxProject), errors.Is(err, chat.ErrSandboxInput), errors.Is(err, chat.ErrInvalidID),
 		errors.Is(err, chat.ErrInvalidSearch),
 		errors.Is(err, chat.ErrInvalidProvider),
 		errors.Is(err, chat.ErrInvalidRewindTimestamp):
@@ -215,7 +248,8 @@ func sendChatError(w http.ResponseWriter, err error) {
 		coretransport.SendErr(w, http.StatusNotFound, "chat not found")
 	case errors.Is(err, chat.ErrTranscriptContentNotFound):
 		coretransport.SendErr(w, http.StatusNotFound, "transcript content not found")
-	case errors.Is(err, chat.ErrChatRunning):
+	case errors.Is(err, chat.ErrSandboxConflict), errors.Is(err, chat.ErrSandboxSettings),
+		errors.Is(err, chat.ErrChatNotEmpty), errors.Is(err, chat.ErrSandboxFork), errors.Is(err, chat.ErrChatRunning):
 		coretransport.SendErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, chat.ErrProjectMembershipRequired),
 		errors.Is(err, chat.ErrProjectAccessDenied):

@@ -1,11 +1,16 @@
 package main
 
 import (
+	"context"
+
 	coreaudit "github.com/futrx-com/remote.futrx.com/internal/core/audit"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/daytonaapi"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/gitrepo"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/daytona/integration/sshgateway"
 	daytonaservice "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/service"
 	daytonatransport "github.com/futrx-com/remote.futrx.com/internal/modules/daytona/transport"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/project"
 )
 
 // newDaytonaRoutes returns the Daytona routes.
@@ -29,4 +34,15 @@ func newDaytonaService(
 		daytonaservice.WithAudit(auditLog),
 		daytonaservice.WithHostKeyReader(sshgateway.New()),
 	)
+}
+
+// projectInspection finds the server-owned workspace before examining its Git metadata.
+func projectInspection(projects daytonaservice.Projects) func(context.Context, string) (daytona.Repository, error) {
+	return func(ctx context.Context, id string) (daytona.Repository, error) {
+		meta, err := projects.Get(ctx, project.ID(id))
+		if err != nil {
+			return daytona.Repository{}, err
+		}
+		return gitrepo.Inspect(ctx, meta.Cwd)
+	}
 }

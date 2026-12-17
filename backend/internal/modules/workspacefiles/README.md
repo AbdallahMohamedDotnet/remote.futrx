@@ -85,6 +85,10 @@ inline`, `X-Content-Type-Options: nosniff`, and a `Content-Security-Policy`
 that lets the file load nothing but itself. Downloads set
 `Content-Disposition: attachment` and `nosniff`. Both honour range requests.
 
+Daytona chats return 409 for host file downloads, media-open and upload
+creation after access checks. These routes never use the project folder as
+a substitute for sandbox files.
+
 Uploads: 412 without `Tus-Resumable` (except `GET` and `HEAD`); a POST
 without a chat ID is 400 `upload missing chatId in Upload-Metadata`, a
 refused gate is 403 `not a member of this chat's project`, and a failed chat

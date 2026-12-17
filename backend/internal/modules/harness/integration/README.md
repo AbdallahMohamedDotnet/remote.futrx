@@ -32,9 +32,18 @@ signals. When the leash ends or goes silent for 45 seconds the remote side stops
 whole command, so stopping the local process is enough. The command and its
 environment travel in a private file read and removed on the remote side, never in
 a command line; ssh runs with a generated private configuration that pins the host
-keys. Only an API-key login may run there, and the key itself is never sent: the
-machine holds a placeholder. A project's `RemoteHostResolver` (optional,
-`BuildDependencies.RemoteHosts`) decides which machine a run uses.
+keys. The machine holds a placeholder for the model key.
+
+With `RunRequest.Remote`, native Claude Code and Codex use the placeholder in
+`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`. Codex selects `remote_openai` on every
+launch, including exports and compaction. Neither agent uses a server login.
+The resolver must return a host for each attempt. It receives the pinned CLI
+and a progress callback. SSH runs the pinned executable at
+`$HOME/.local/bin/<binary>` even when that directory is outside `PATH`.
+Project secrets require `SendSecrets`. Application
+grants stay on the server. After cleanup the runner calls the host's optional
+`Release` callback. Without the flag, only existing API-key harnesses may
+use a remote target.
 
 ## How a harness works
 

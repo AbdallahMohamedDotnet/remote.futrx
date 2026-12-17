@@ -30,7 +30,10 @@ import (
 //     Remote sends Codex text and skills alone, and its preferences
 //     (effort, service tier, approval and sandbox policies) arrive with the
 //     request.
-//   - An API key: Remote offers only the subscription.
+//   - An API key: Remote offers only the subscription. A remote machine is
+//     the exception: it runs on the placeholder key its environment holds in
+//     OPENAI_API_KEY, which Remote never sends, through the model provider
+//     remote_openai.
 func manifest() adapter.Manifest {
 	return adapter.Manifest{
 		ID:                service.ProviderCodex,
@@ -45,26 +48,29 @@ func manifest() adapter.Manifest {
 			Handoff:  adapter.HandoffFeatures{NativeCompaction: true, NativeHistoryImport: true, ProbeIncoming: true},
 			Platform: adapter.PlatformFeatures{ApplicationTools: true, Streaming: adapter.StreamBlocks, Quota: true},
 		},
-		Auth: adapter.Auth{Methods: []adapter.SignInMethod{{
-			ID:           signInMethod,
-			Label:        signInLabel,
-			Kind:         adapter.AuthDeviceCode,
-			Instructions: signInInstructions,
-			Login: adapter.LoginCommand{
-				Args:         []string{"login", "--device-auth"},
-				URLPattern:   deviceURLPattern,
-				CodePattern:  deviceCodePattern,
-				ReadyTimeout: deviceLoginReadyTimeout,
-				Timeout:      deviceLoginTimeout,
-				CodeTTL:      deviceLoginTTL,
-			},
-			Credentials: adapter.Credentials{
-				Files:      []string{credentialFile},
-				AuthPolicy: adapter.ManagedOAuth(),
-				StripEnv:   []string{apiKeyVariable},
-			},
-			SavedAccounts: true,
-		}}},
+		Auth: adapter.Auth{
+			Methods: []adapter.SignInMethod{{
+				ID:           signInMethod,
+				Label:        signInLabel,
+				Kind:         adapter.AuthDeviceCode,
+				Instructions: signInInstructions,
+				Login: adapter.LoginCommand{
+					Args:         []string{"login", "--device-auth"},
+					URLPattern:   deviceURLPattern,
+					CodePattern:  deviceCodePattern,
+					ReadyTimeout: deviceLoginReadyTimeout,
+					Timeout:      deviceLoginTimeout,
+					CodeTTL:      deviceLoginTTL,
+				},
+				Credentials: adapter.Credentials{
+					Files:      []string{credentialFile},
+					AuthPolicy: adapter.ManagedOAuth(),
+					StripEnv:   []string{apiKeyVariable},
+				},
+				SavedAccounts: true,
+			}},
+			RemoteKey: adapter.RemoteKey{Provider: remoteKeyProvider, EnvVar: apiKeyVariable, Instructions: remoteKeyInstructions},
+		},
 		Home: adapter.Home{
 			Dir:    homeDir,
 			EnvVar: homeVariable,

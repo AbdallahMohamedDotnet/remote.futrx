@@ -13,6 +13,9 @@ import (
 	runservice "github.com/futrx-com/remote.futrx.com/internal/modules/run/service"
 )
 
+// conditionalChatRepository forwards atomic empty-chat deletion through the notification layer.
+type conditionalChatRepository struct{ notifyingChatRepository }
+
 // chatRuns adapts the run module's hub and service to the chat socket's
 // live runs.
 type chatRuns struct {
@@ -81,4 +84,18 @@ func (c chatRuns) CancelPrompt(ctx context.Context, id chat.ID) bool {
 // RespondInteraction hands an answer to the chat's run.
 func (c chatRuns) RespondInteraction(id chat.ID, response harnessservice.InteractionResponse) error {
 	return c.runs.RespondInteraction(id, response)
+}
+
+// DeleteIfEmpty publishes a deletion only after the conditional transaction commits.
+func (r conditionalChatRepository) DeleteIfEmpty(ctx context.Context, id chat.ID) error {
+	store, ok := r.Repository.(chatservice.EmptyChatDeleter)
+	if !ok {
+		return chat.ErrChatNotEmpty
+	}
+	if err := store.DeleteIfEmpty(ctx, id); err != nil {
+		return err
+	}
+	r.workspace.PublishChatDelete(id)
+	r.push.ChatDeleted(id)
+	return nil
 }

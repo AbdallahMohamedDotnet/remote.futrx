@@ -10,6 +10,7 @@ type SandboxState string
 
 // Sandbox is a sandbox as the API reports it. Times are unix milliseconds.
 type Sandbox struct {
+	ChatID     string       `json:"chatId,omitempty"`
 	ID         string       `json:"id"`
 	Name       string       `json:"name"`
 	State      SandboxState `json:"state"`

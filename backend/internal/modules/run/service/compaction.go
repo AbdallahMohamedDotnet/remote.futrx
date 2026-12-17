@@ -84,6 +84,7 @@ func (c *Compaction) newCompactor(dst harnessservice.RunRequest, src chat.Native
 		return nil
 	}
 	return factory(harnessservice.RunRequest{
+		Remote:   dst.Remote,
 		Provider: src.Provider, AccountID: src.AccountID, Model: src.Model, ProjectID: dst.ProjectID, Cwd: dst.Cwd, Instructions: dst.Instructions,
 		ConversationID: dst.ConversationID, NativeConversationID: src.ConversationID, ResumeID: src.SessionID,
 		NativeCheckpoint: src.Checkpoint, Fork: true,
@@ -99,7 +100,7 @@ func (c *Compaction) capacity(ctx context.Context, req harnessservice.RunRequest
 	if cfg.Tokenizer != nil {
 		capacity.codec = cfg.Tokenizer(req.Model)
 	}
-	if c.deps.Windows == nil {
+	if req.Remote || c.deps.Windows == nil {
 		return capacity
 	}
 	var container string

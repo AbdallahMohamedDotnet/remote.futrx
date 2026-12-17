@@ -2,6 +2,7 @@ package codex
 
 import (
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service"
+	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/adapter"
 	"github.com/futrx-com/remote.futrx.com/internal/modules/harness/service/provisioning"
 )
 
@@ -24,6 +25,23 @@ func NewCLISpec(name, imageLabel string) provisioning.CLISpec {
 	}
 }
 
+// remoteConfig returns the Codex -c overrides of a run with sign-in method
+// method: for a run on a remote machine (adapter.MethodRemoteKey), a model
+// provider named remote_openai that reads the key from the machine's
+// OPENAI_API_KEY, selected as the model provider; none for any other run.
+func remoteConfig(method string) []string {
+	if method != adapter.MethodRemoteKey {
+		return nil
+	}
+	return []string{
+		"-c", `model_provider="` + remoteProvider + `"`,
+		"-c", `model_providers.` + remoteProvider + `.name="` + remoteProviderName + `"`,
+		"-c", `model_providers.` + remoteProvider + `.base_url="` + remoteBaseURL + `"`,
+		"-c", `model_providers.` + remoteProvider + `.env_key="` + apiKeyVariable + `"`,
+		"-c", `model_providers.` + remoteProvider + `.wire_api="` + remoteWireAPI + `"`,
+	}
+}
+
 // AppServerArgs builds the shared app-server
 // arguments around provider-specific Codex configuration arguments.
 func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
@@ -32,7 +50,7 @@ func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
 	args = append(args, providerConfig...)
 	// Set process-wide policy at launch, before app-server initializes its tools.
 	if req.ContextOperation == service.CompactContext {
-		provider := compactModelProvider(req.Provider)
+		provider := compactModelProvider(req)
 		if provider == localOpenAIProvider {
 			args = append(args,
 				"-c", `model_providers.openai_local_compact.name="OpenAI"`,
@@ -59,11 +77,17 @@ func AppServerArgs(providerConfig []string, req service.RunRequest) []string {
 	return args
 }
 
-// compactModelProvider returns the model provider a compaction fork uses:
-// Codex's own runs use the local OpenAI provider that AppServerArgs
-// configures for compaction, and a harness that runs Codex against another
-// vendor, such as MiniMax, keeps its own, which it names after its ID.
-func compactModelProvider(id service.ProviderID) string {
+// compactModelProvider returns the model provider a compaction fork of req
+// uses: a run on a remote machine uses the remote provider, which needs no
+// ChatGPT login; Codex's own runs use the local OpenAI provider that
+// AppServerArgs configures for compaction, and a harness that runs Codex
+// against another vendor, such as MiniMax, keeps its own, which it names
+// after its ID.
+func compactModelProvider(req service.RunRequest) string {
+	if req.Remote {
+		return remoteProvider
+	}
+	id := req.Provider
 	if id == "" || id == service.ProviderCodex {
 		return localOpenAIProvider
 	}

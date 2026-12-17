@@ -29,13 +29,19 @@ type RemoteHost struct {
 	// the user the commands run as and the project's working folder.
 	UserHome  string
 	Workspace string
+	// SendSecrets says the project's secrets may be sent to the machine as
+	// environment variables. They are withheld unless it is set.
+	SendSecrets bool
+	// Release ends the resolver’s lease after command and connection cleanup, even on failure.
+	Release func()
 }
 
 // RemoteHostResolver says where a project's conversation runs when that is a
 // machine other than this server's project container. RemoteHost returns
 // nil and no error when the conversation runs in the project's container as
 // usual, and an error when the machine it should use cannot be found or used,
-// which fails the run rather than falling back to the container.
+// which fails the run rather than falling back to the container. A request
+// with Remote set must get a machine: no machine is ErrRemoteRequired.
 type RemoteHostResolver interface {
 	RemoteHost(ctx context.Context, request ProjectPreparationRequest) (*RemoteHost, error)
 }

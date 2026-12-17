@@ -20,6 +20,11 @@ const (
 	AuthExternal AuthKind = "external"
 )
 
+// MethodRemoteKey is the Login.Method and LaunchContext.Method of a run on a
+// remote machine that holds a placeholder for its model key (see RemoteKey).
+// A sign-in method may not use this ID.
+const MethodRemoteKey = "remote-key"
+
 const (
 	// SkillsNone means the CLI has no skills.
 	SkillsNone SkillInvocation = "none"

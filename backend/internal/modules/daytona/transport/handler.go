@@ -33,6 +33,7 @@ func New(svc *service.Service) *Handler {
 // RegisterRoutes mounts the Daytona routes on mux.
 func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	sandbox := daytona.SandboxesRoute + "/{" + daytona.SandboxIDWildcard + "}"
+	mux.HandleFunc("GET "+daytona.ChatOptionsRoute, h.chatOptions)
 	mux.HandleFunc("GET "+daytona.StatusRoute, h.status)
 	mux.HandleFunc("GET "+daytona.ConnectionRoute, h.getConnection)
 	mux.HandleFunc("PUT "+daytona.ConnectionRoute, h.putConnection)
@@ -48,6 +49,7 @@ func (h *Handler) RegisterRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET "+daytona.SandboxesRoute, h.list)
 	mux.HandleFunc("POST "+daytona.SandboxesRoute, h.create)
 	mux.HandleFunc("GET "+sandbox, h.get)
+	registerWorkspace(mux, sandbox, h.service)
 	mux.HandleFunc("DELETE "+sandbox, h.delete)
 	mux.HandleFunc("POST "+sandbox+"/start", h.lifecycle(daytona.ActionStart))
 	mux.HandleFunc("POST "+sandbox+"/stop", h.lifecycle(daytona.ActionStop))
@@ -277,7 +279,12 @@ func (h *Handler) lifecycle(action string) http.HandlerFunc {
 // decode reads a request body that must be one JSON object of known fields,
 // at most MaxRequestBytes long, with nothing after it. It answers 400 itself.
 func decode(w http.ResponseWriter, r *http.Request, into any) bool {
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, daytona.MaxRequestBytes))
+	return decodeBounded(w, r, into, daytona.MaxRequestBytes)
+}
+
+// decodeBounded applies the same JSON rules to larger editor payloads.
+func decodeBounded(w http.ResponseWriter, r *http.Request, into any, limit int64) bool {
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(into); err != nil {
 		coretransport.SendErr(w, http.StatusBadRequest, "invalid request")
@@ -354,4 +361,14 @@ func sendError(w http.ResponseWriter, err error) {
 	}
 	slog.Error("daytona request failed", "error", err.Error())
 	coretransport.SendErr(w, http.StatusInternalServerError, "internal error")
+}
+
+// chatOptions previews the selected project and available shared keys.
+func (h *Handler) chatOptions(w http.ResponseWriter, r *http.Request) {
+	caller, ok := coretransport.RequireCaller(w, r)
+	if !ok {
+		return
+	}
+	options, err := h.service.ChatOptions(r.Context(), caller, r.URL.Query().Get("projectId"))
+	reply(w, http.StatusOK, options, err)
 }

@@ -19,6 +19,27 @@ import (
 type Auth struct {
 	// Methods are offered in this order; the first is the default.
 	Methods []SignInMethod
+	// RemoteKey says how the harness runs on a remote machine that holds a
+	// placeholder for its model key. The zero value means it cannot.
+	RemoteKey RemoteKey
+}
+
+// RemoteKey is how a harness runs on a remote machine (a run with
+// service.RunRequest.Remote). The machine's environment already holds a
+// placeholder in EnvVar; the platform sends no key, login, or account, and
+// the run's Login.Method and LaunchContext.Method are MethodRemoteKey.
+type RemoteKey struct {
+	// Provider is the model provider whose placeholder the machine holds,
+	// such as "anthropic" or "openai".
+	Provider string
+	// EnvVar is the variable the placeholder is in. The platform never sets
+	// it, and removes it from the project's secrets and runtime values.
+	EnvVar string
+	// Env adds fixed NAME=value pairs to every command of a remote run.
+	Env []string
+	// Instructions tell the user what to do when the machine's key is
+	// refused or missing.
+	Instructions string
 }
 
 // SignInMethod is one way to sign in, and where its login lives.
@@ -124,19 +145,53 @@ type Credentials struct {
 // signInMethodIDPattern is the shape of a sign-in method ID.
 var signInMethodIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
 
-// problems returns every rule a breaks: unique method IDs, and each
-// method's own rules.
+// problems returns every rule a breaks: unique method IDs, each method's own
+// rules, and the remote key's.
 func (a Auth) problems() []string {
-	var problems []string
+	problems := a.RemoteKey.problems()
 	seen := map[string]bool{}
 	for _, method := range a.Methods {
-		if !signInMethodIDPattern.MatchString(method.ID) || seen[method.ID] {
-			problems = append(problems, fmt.Sprintf("sign-in method ID %q must be unique, lowercase letters, digits, and '-'", method.ID))
+		if !signInMethodIDPattern.MatchString(method.ID) || seen[method.ID] || method.ID == MethodRemoteKey {
+			problems = append(problems, fmt.Sprintf("sign-in method ID %q must be unique, lowercase letters, digits, and '-', and not %q", method.ID, MethodRemoteKey))
 		}
 		seen[method.ID] = true
 		problems = append(problems, method.problems()...)
 	}
 	return problems
+}
+
+// problems returns what k breaks: Provider and EnvVar are both set or both
+// empty, each a valid name; Env entries are NAME=value; and a set key has
+// Instructions. The zero value breaks nothing.
+func (k RemoteKey) problems() []string {
+	if !k.set() {
+		return nil
+	}
+	var problems []string
+	if !providerIDPattern.MatchString(k.Provider) || !environmentNamePattern.MatchString(k.EnvVar) {
+		problems = append(problems, fmt.Sprintf("RemoteKey needs both a Provider (lowercase letters, digits, and '-') and an EnvVar that is a variable name, got %q and %q", k.Provider, k.EnvVar))
+	}
+	for _, entry := range k.Env {
+		if !assignment(entry) {
+			problems = append(problems, "RemoteKey.Env entries must be NAME=value")
+		} else if strings.HasPrefix(entry, k.EnvVar+"=") {
+			problems = append(problems, "RemoteKey.Env must not set the remote key")
+		}
+	}
+	if strings.TrimSpace(k.Instructions) == "" {
+		problems = append(problems, "RemoteKey needs Instructions")
+	}
+	return problems
+}
+
+// set reports whether any field of k is filled in.
+func (k RemoteKey) set() bool {
+	return k.Provider != "" || k.EnvVar != "" || len(k.Env) > 0 || k.Instructions != ""
+}
+
+// Enabled reports whether the harness can run on a remote machine.
+func (k RemoteKey) Enabled() bool {
+	return k.Provider != "" && k.EnvVar != ""
 }
 
 // has reports whether a has a method of one of kinds.
@@ -151,9 +206,16 @@ func (a Auth) keepsFileAccounts() bool {
 }
 
 // environment returns every variable a method sets or removes: key fields,
-// fixed key variables, and stripped variables.
+// fixed key variables, and stripped variables, and the remote key's.
 func (a Auth) environment() []string {
 	var names []string
+	if a.RemoteKey.set() {
+		names = append(names, a.RemoteKey.EnvVar)
+		for _, entry := range a.RemoteKey.Env {
+			name, _, _ := strings.Cut(entry, "=")
+			names = append(names, name)
+		}
+	}
 	for _, method := range a.Methods {
 		for _, field := range method.Key.Fields {
 			names = append(names, field.EnvVar)

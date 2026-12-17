@@ -49,6 +49,18 @@ type ProjectPreparationRequest struct {
 	Credentials *provisioning.CredentialSpec
 	// InstructionAsset is a provider-native file containing Remote platform guidance.
 	InstructionAsset *provisioning.RuntimeAsset
+	// Remote says the run must execute on a remote machine. The Preparer then
+	// returns an error, ErrRemoteRequired, rather than use the container.
+	Remote bool
+	// CLI is the harness's CLI as the profile pins it, which the Preparer
+	// sets before it asks a RemoteHostResolver for a machine. A resolver may
+	// use it to install that version at $HOME/.local/bin/<binary>, where
+	// Remote runs look for it even when SSH omits that folder from PATH.
+	CLI provisioning.CLISpec
+	// Emit reports progress of the run's preparation, such as installing the
+	// CLI on a machine. The Preparer sets it from the function it was given;
+	// it may be nil, and a resolver must check before calling it.
+	Emit func(Event)
 }
 
 // PreparedProject is the stable container target and environment policy

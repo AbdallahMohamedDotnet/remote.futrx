@@ -29,6 +29,9 @@ const (
 	// bill an API key instead of the subscription.
 	credentialFile = "auth.json"
 	apiKeyVariable = "OPENAI_API_KEY"
+	// remoteKeyInstructions tell the user what to do when the model key of a
+	// remote machine is refused or missing.
+	remoteKeyInstructions = "The model key for remote machines was refused or is missing. Ask an administrator to check it."
 	// homeDir is the CLI home in the user's home, homeVariable the variable
 	// that moves it, and skillsDir the skills folder in it.
 	homeDir      = ".codex"
@@ -73,6 +76,17 @@ const (
 )
 
 const localOpenAIProvider = "openai_local_compact"
+
+// A run on a remote machine uses this model provider, whose key is the
+// placeholder the machine holds in apiKeyVariable. Unlike Codex's own
+// provider, it does not use the ChatGPT login.
+const (
+	remoteProvider     = "remote_openai"
+	remoteProviderName = "OpenAI"
+	remoteBaseURL      = "https://api.openai.com/v1"
+	remoteWireAPI      = "responses"
+	remoteKeyProvider  = "openai"
+)
 
 // The pinned app-server enforces this character count across all text items
 // in turn/start, independently of the chosen model's token window.

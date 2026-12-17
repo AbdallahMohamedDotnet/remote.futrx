@@ -115,7 +115,7 @@ func (e *export) run(ctx context.Context, c *client) (exported adapter.ContextEx
 		return adapter.ContextExport{}, errors.New(e.label + " app-server returned an incomplete thread")
 	case thread == e.req.ResumeID:
 		return adapter.ContextExport{}, errors.New(e.label + " export reused the source thread")
-	case e.req.ContextOperation == service.CompactContext && opened.Thread.ModelProvider != compactModelProvider(e.req.Provider):
+	case e.req.ContextOperation == service.CompactContext && opened.Thread.ModelProvider != compactModelProvider(e.req):
 		return adapter.ContextExport{}, errors.New("native compaction fork did not select the local compaction provider")
 	}
 	if err := checkRolloutName(opened.Thread.Path, thread); err != nil {

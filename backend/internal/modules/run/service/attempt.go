@@ -61,12 +61,18 @@ func (attempt *providerAttempt) execute(
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if rnr.accountAccess != nil {
+	if request.Remote {
+		if prepared.ImportedTurn != nil || (prepared.NativeConversationID != "" && prepared.NativeConversationID != request.ConversationID) {
+			return harness.ErrUnverifiedSession
+		}
+	} else if rnr.accountAccess != nil {
 		if _, err := rnr.accountAccess.Resolve(ctx, providerID, meta.AccountID); err != nil {
 			return err
 		}
 	}
-	rnr.audit.recordAccountUse(ctx, attempt.input, meta, providerID, attempt.ledger.runID)
+	if !request.Remote {
+		rnr.audit.recordAccountUse(ctx, attempt.input, meta, providerID, attempt.ledger.runID)
+	}
 	relay := runEventRelay{
 		store: rnr.store, meter: rnr.meter, ctx: ctx, chatID: id, providerID: providerID,
 		ledger: attempt.ledger, emit: emit,
@@ -93,6 +99,13 @@ func (attempt *providerAttempt) execute(
 				return harness.ErrUnverifiedSession
 			}
 			request.RequireAccountHome = owner == ""
+		}
+		if request.Remote {
+			attempt.handoff.setup = func(e harnessservice.Event) {
+				if e.Type == harnessservice.EventSystem {
+					relay.forward(withDefaultProvider(e, providerID))
+				}
+			}
 		}
 		var method string
 		var err error

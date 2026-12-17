@@ -91,6 +91,10 @@ func (u *uploads) dispatch(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		}
+		if err := u.files.CheckUploadTarget(r.Context(), chatID, u.config.AuthenticationDisabled); err != nil {
+			sendChatError(w, err)
+			return
+		}
 		u.files.RecordUpload(r.Context(), chatID, r.Header.Get("Upload-Length"))
 	}
 

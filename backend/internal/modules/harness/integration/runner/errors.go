@@ -82,3 +82,19 @@ var ErrRemoteAmbiguous = errors.New("the project names both a container and a re
 // ErrRemoteAccessUpdate means a saved account's login was to be updated on a
 // remote machine, which never holds one.
 var ErrRemoteAccessUpdate = errors.New("a remote machine holds no login to update")
+
+// ErrRemoteNoKey means a run that must execute on a remote machine reached a
+// harness that has no model key for remote machines.
+var ErrRemoteNoKey = errors.New("this harness cannot run on a remote machine: it has no model key for one")
+
+// ErrRemoteAccount means a run that must execute on a remote machine named a
+// saved account. Such a run uses no account of this server.
+var ErrRemoteAccount = errors.New("a run on a remote machine uses no account of this server, so it cannot name one")
+
+// ErrRemoteAccountHome means a run that must execute on a remote machine
+// required an account's isolated home, which a remote machine never has.
+var ErrRemoteAccountHome = errors.New("a run on a remote machine has no account home to resume in")
+
+// ErrRemoteNoProject means a run that must execute on a remote machine has no
+// project, or the platform has no way to prepare one.
+var ErrRemoteNoProject = errors.New("a run on a remote machine needs a project that can be prepared")

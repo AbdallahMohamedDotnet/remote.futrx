@@ -24,6 +24,8 @@ import (
 // Client calls Daytona's API. Calls share one connection pool, owned by the
 // Client, and build a short-lived SDK client each.
 type Client struct {
+	WorkspaceClient
+	AgentClient
 	pool *http.Transport
 }
 
@@ -32,7 +34,7 @@ var codePattern = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
 
 // New returns a Client with its own connection pool.
 func New() *Client {
-	return &Client{pool: &http.Transport{
+	pool := &http.Transport{
 		Proxy:                 http.ProxyFromEnvironment,
 		DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
 		TLSHandshakeTimeout:   10 * time.Second,
@@ -40,7 +42,8 @@ func New() *Client {
 		ForceAttemptHTTP2:     true,
 		MaxIdleConns:          16,
 		IdleConnTimeout:       90 * time.Second,
-	}}
+	}
+	return &Client{pool: pool, AgentClient: AgentClient{pool: pool}, WorkspaceClient: WorkspaceClient{pool: pool}}
 }
 
 // CurrentKey describes the key the connection uses.

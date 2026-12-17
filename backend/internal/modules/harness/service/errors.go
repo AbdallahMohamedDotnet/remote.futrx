@@ -19,3 +19,8 @@ var ErrNativeCheckpointUnavailable = errors.New("native checkpoint unavailable")
 var ErrContextLimit = errors.New("recipient rejected the handoff because its context window is full")
 
 var ErrInvalidProvider = errors.New("invalid agent provider")
+
+// ErrRemoteRequired means a run that must execute on a remote machine found
+// none: the project has no resolver, or the resolver named no machine. The
+// run never falls back to the project's container.
+var ErrRemoteRequired = errors.New("this run must execute on a remote machine, and none was found")

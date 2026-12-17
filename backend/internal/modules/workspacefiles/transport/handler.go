@@ -155,6 +155,8 @@ func sendGateError(w http.ResponseWriter, r *http.Request, err error) {
 // sendChatError answers a failed chat lookup as the chat API does.
 func sendChatError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, workspacefiles.ErrSandboxFiles), errors.Is(err, workspacefiles.ErrSandboxUpload):
+		coretransport.SendErr(w, http.StatusConflict, err.Error())
 	case errors.Is(err, workspacefiles.ErrPermissionDenied):
 		coretransport.SendErr(w, http.StatusForbidden, "permission denied")
 	case errors.Is(err, workspacefiles.ErrInvalidChat):

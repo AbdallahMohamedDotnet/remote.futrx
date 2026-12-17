@@ -30,6 +30,7 @@ type State struct {
 // labels, is the authority on who owns a sandbox: anyone holding the Daytona
 // key can edit labels.
 type Record struct {
+	ChatID string `json:"chatId,omitempty"`
 	// ID is random. It is the sandbox's futrx.request label and the base of
 	// the idempotency key sent to Daytona.
 	ID string `json:"id"`
@@ -67,6 +68,7 @@ type Spec struct {
 
 // CreateInput is a request to create a sandbox, as the API receives it.
 type CreateInput struct {
+	ChatID      string  `json:"-"`
 	Name        string  `json:"name"`
 	Image       string  `json:"image"`
 	CPU         float64 `json:"cpu"`

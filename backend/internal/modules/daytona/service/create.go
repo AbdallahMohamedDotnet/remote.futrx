@@ -299,6 +299,9 @@ func remoteCreate(state daytona.State, record daytona.Record) daytona.RemoteCrea
 	if record.OwnerEmail != "" {
 		labels[daytona.LabelOwner] = state.OwnerLabel(record.OwnerEmail, record.OwnerRegisteredAt)
 	}
+	if record.ChatID != "" {
+		labels[daytona.LabelChat] = record.ChatID
+	}
 	if record.ProjectID != "" {
 		labels[daytona.LabelProject] = record.ProjectID
 	}

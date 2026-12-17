@@ -126,6 +126,7 @@ func descriptorOf(manifest adapter.Manifest) (module.Descriptor, error) {
 		Label:               manifest.Label,
 		Default:             manifest.Default,
 		SatisfiesAccessGate: manifest.UnlocksOnboarding,
+		RemoteKeyProvider:   manifest.Auth.RemoteKey.Provider,
 		Auth:                module.AuthNone,
 		Features: module.Features{
 			Sessions: module.SessionSupport{

@@ -19,9 +19,20 @@ type Provider = harness.ProviderID
 // SessionIDs maps each agent to its native session in a chat.
 type SessionIDs map[Provider]string
 
+// Repository pins the credential-free Git source selected by the server.
+type Repository struct {
+	Origin string `json:"origin"`
+	Branch string `json:"branch"`
+	Commit string `json:"commit"`
+}
+
 // Meta is a chat: its title, agent and settings, project, native sessions,
 // and when it was created, last written, and last read.
 type Meta struct {
+	RunLocation string      `json:"runLocation,omitempty"`
+	SandboxID   string      `json:"sandboxId,omitempty"`
+	Repository  *Repository `json:"-"`
+
 	ID                   ID         `json:"id"`
 	Title                string     `json:"title"`
 	Provider             Provider   `json:"provider,omitempty"`

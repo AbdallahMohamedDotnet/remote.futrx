@@ -92,6 +92,7 @@ func TestClaudeDescriptorKeepsItsPolicy(t *testing.T) {
 		Auth:                module.AuthManagedCode,
 		AuthInstructions:    "Starts `claude auth login --claudeai` on the host. Sign in with your Anthropic subscription; credentials are shared with project containers.",
 		SatisfiesAccessGate: true,
+		RemoteKeyProvider:   "anthropic",
 		Features: module.Features{
 			Sessions:              module.SessionSupport{Resume: true, Fork: true},
 			Skills:                module.SkillsSlashCommand,

@@ -41,9 +41,11 @@ func (Adapter) Manifest() adapter.Manifest {
 }
 
 // Launch starts the app server for run. The turn, its model, effort,
-// policies, and instructions travel in the protocol's requests.
-func (Adapter) Launch(run adapter.Run, _ adapter.LaunchContext) (adapter.LaunchSpec, error) {
-	args, err := LaunchArgs(nil, run)
+// policies, and instructions travel in the protocol's requests. A run on a
+// remote machine (adapter.MethodRemoteKey) selects the remote model provider
+// in the arguments, which every launch repeats, so a resumed thread keeps it.
+func (Adapter) Launch(run adapter.Run, at adapter.LaunchContext) (adapter.LaunchSpec, error) {
+	args, err := LaunchArgs(remoteConfig(at.Method), run)
 	if err != nil {
 		return adapter.LaunchSpec{}, err
 	}
@@ -79,13 +81,14 @@ func (Adapter) ExportContext(ctx context.Context, req service.RunRequest, login 
 	if login.Machine == nil {
 		return adapter.ContextExport{}, ErrNoMachine
 	}
-	return Export(ctx, login.Machine, req, label, nil)
+	return Export(ctx, login.Machine, req, label, remoteConfig(login.Method))
 }
 
 // Prepare refuses a run whose login is an API key, which would bill the
-// key instead of the subscription.
+// key instead of the subscription. A run on a remote machine has no login to
+// check: it runs on the machine's own key.
 func (Adapter) Prepare(ctx context.Context, run adapter.Run, login adapter.Login) (adapter.Preparation, error) {
-	if login.Machine != nil {
+	if login.Machine != nil && login.Method != adapter.MethodRemoteKey {
 		if err := subscriptionLogin(ctx, login.Machine); err != nil {
 			return adapter.Preparation{}, err
 		}
